@@ -1,0 +1,3547 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TRON - Light Cycles</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;900&display=swap" rel="stylesheet">
+<style>
+  :root { --cyan: #19e6ff; --bg: #03040a; }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    height: 100%;
+    background: radial-gradient(ellipse at center, #0a1224 0%, #03040a 70%);
+    color: #cfefff;
+    font-family: 'Orbitron', system-ui, sans-serif;
+    overflow: hidden;
+  }
+  #wrap { display: flex; flex-direction: column; align-items: center; justify-content: center; height: 100%; gap: 12px; }
+
+  /* HUD */
+  #hud { display: flex; gap: 36px; min-height: 46px; align-items: center; }
+  .rider { display: flex; flex-direction: column; gap: 6px; align-items: center; font-size: 12px; letter-spacing: 3px; color: var(--c); text-shadow: 0 0 8px var(--c); }
+  .rider.out { opacity: .35; }
+  .pips { display: flex; gap: 5px; }
+  .pip { width: 14px; height: 4px; border: 1px solid var(--c); opacity: .45; }
+  .pip.on { background: var(--c); box-shadow: 0 0 8px var(--c); opacity: 1; }
+  .boost { width: 96px; height: 3px; background: rgba(255,255,255,.08); }
+  .boost i { display: block; height: 100%; width: 100%; background: var(--c); box-shadow: 0 0 6px var(--c); }
+  #editorBar { display: flex; flex-wrap: wrap; gap: 6px 18px; justify-content: center; max-width: 96vw; }
+  #editorBar.hidden { display: none; }
+  #editorBar .help { width: 100%; text-align: center; }
+  #circName {
+    font-family: inherit; background: transparent; color: #effcff; border: 1px solid var(--cyan);
+    padding: 6px 10px; font-size: 11px; letter-spacing: .15em; width: 190px; text-transform: uppercase;
+  }
+  #circName:focus, #onCode:focus, #chatInput:focus { outline: none; box-shadow: 0 0 12px var(--cyan); }
+  .overlay, #chatLog { scrollbar-width: thin; scrollbar-color: rgba(25,230,255,.45) transparent; }
+  .overlay::-webkit-scrollbar, #chatLog::-webkit-scrollbar { width: 6px; }
+  .overlay::-webkit-scrollbar-thumb, #chatLog::-webkit-scrollbar-thumb { background: rgba(25,230,255,.45); }
+  .overlay::-webkit-scrollbar-track, #chatLog::-webkit-scrollbar-track { background: transparent; }
+  #chat { width: min(480px, 90vw); margin: 14px auto 0; display: flex; flex-direction: column; gap: 8px; }
+  #standings #chat, #final #chat, #over #chat { margin-top: 0; }
+  #standings #chatLog, #final #chatLog, #over #chatLog { height: 90px; }
+  #chatLog {
+    height: 130px; overflow-y: auto; text-align: left; padding: 6px 10px;
+    border: 1px solid rgba(25,230,255,.3); background: rgba(0,0,0,.35);
+    font-family: system-ui, sans-serif; font-size: 13px; line-height: 1.5; color: #dff6ff;
+  }
+  #chatLog .from { color: var(--c); text-shadow: 0 0 6px var(--c); font-weight: 700; }
+  #chatLog .sys { opacity: .55; font-style: italic; }
+  #chat .row { justify-content: center; }
+  #chatInput {
+    flex: 1; font-family: system-ui, sans-serif; font-size: 13px; background: transparent; color: #effcff;
+    border: 1px solid var(--cyan); padding: 7px 10px;
+  }
+  #onName {
+    font-family: inherit; background: transparent; color: #effcff; border: 1px solid var(--cyan);
+    padding: 7px 10px; font-size: 13px; letter-spacing: .2em; width: 200px; text-transform: uppercase;
+  }
+  #onName:focus, #lbUrl:focus { outline: none; box-shadow: 0 0 12px var(--cyan); }
+  #lbUrl {
+    font-family: system-ui, sans-serif; background: transparent; color: #effcff; border: 1px solid var(--cyan);
+    padding: 7px 10px; font-size: 13px; width: 260px;
+  }
+  #onName:disabled { opacity: .6; }
+  #onCode {
+    font-family: inherit; background: transparent; color: #effcff; border: 1px solid var(--cyan);
+    padding: 8px 12px; font-size: 18px; letter-spacing: .4em; width: 150px; text-align: center; text-transform: uppercase;
+  }
+  .room-code { font-size: 40px; font-weight: 900; letter-spacing: .35em; color: #effcff; text-shadow: 0 0 12px var(--cyan), 0 0 30px var(--cyan); }
+  button:disabled { opacity: .4; cursor: default; }
+  .fx { min-height: 11px; font-size: 9px; letter-spacing: 2px; color: #fff; text-shadow: 0 0 6px #fff; }
+
+  /* Plateau */
+  #stage { position: relative; }
+  canvas { display: block; border: 1px solid rgba(25,230,255,.4); box-shadow: 0 0 40px rgba(25,230,255,.18); }
+  #game3d { position: absolute; inset: 0; }
+  #banner {
+    position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+    pointer-events: none; text-align: center; font-weight: 900; letter-spacing: .08em;
+    color: #effcff; text-shadow: 0 0 8px var(--c, #fff), 0 0 24px var(--c, #fff), 0 0 48px var(--c, #fff);
+  }
+  #minimap {
+    display: none; position: absolute; left: 12px; bottom: 12px; pointer-events: none;
+    border: 1px solid rgba(25,230,255,.55); box-shadow: 0 0 16px rgba(25,230,255,.3);
+  }
+  #minimap.center { left: 50%; transform: translateX(-50%); }
+  #quickFeed {
+    position: absolute; top: 30px; left: 12px; display: flex; flex-direction: column; gap: 4px;
+    pointer-events: none; font-size: 12px; letter-spacing: .1em;
+  }
+  #quickFeed div { background: rgba(3,4,10,.7); padding: 3px 8px; border-left: 2px solid var(--c); transition: opacity .5s; }
+  #quickFeed div.fade { opacity: 0; }
+  #quickFeed b { color: var(--c); text-shadow: 0 0 6px var(--c); }
+  #bubbles { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+  .bubble {
+    position: absolute; transform: translate(-50%, -100%); white-space: nowrap;
+    background: rgba(3,4,10,.85); border: 1px solid var(--c); box-shadow: 0 0 10px var(--c);
+    color: #fff; font-size: 12px; font-weight: 700; letter-spacing: .1em; padding: 4px 9px;
+  }
+  #stageTag {
+    display: none; position: absolute; top: 10px; left: 0; right: 0; text-align: center;
+    font-size: 11px; letter-spacing: .3em; color: var(--cyan); text-shadow: 0 0 8px var(--cyan); pointer-events: none;
+  }
+  .ranking { border-collapse: collapse; font-size: 12px; letter-spacing: .12em; }
+  .ranking th { font-size: 9px; letter-spacing: .2em; opacity: .6; font-weight: 500; padding: 4px 12px; }
+  .ranking td { padding: 6px 12px; border-top: 1px solid rgba(25,230,255,.15); text-align: center; }
+  .ranking td.who { text-align: left; color: var(--c); text-shadow: 0 0 8px var(--c); }
+  .ranking td.pts { font-weight: 900; font-size: 14px; }
+  .ranking .gain { color: #a8ff3a; font-size: 10px; margin-left: 6px; }
+  .ranking tr.first td { background: rgba(25,230,255,.08); }
+  .ranking tr.new td { background: rgba(255,225,74,.12); }
+  .records { font-size: 10px; }
+  .pts-hud { font-size: 11px; }
+  #splitLine {
+    display: none; position: absolute; top: 0; bottom: 0; left: calc(50% - 1px); width: 2px;
+    background: var(--cyan); box-shadow: 0 0 12px var(--cyan); pointer-events: none;
+  }
+  #viewTag {
+    position: absolute; right: 10px; bottom: 8px; font-size: 10px; letter-spacing: .2em;
+    color: var(--cyan); opacity: .55; pointer-events: none;
+  }
+
+  /* Ecrans */
+  .overlay {
+    position: absolute; inset: 0;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 20px;
+    background: rgba(3,4,10,.8); backdrop-filter: blur(2px); text-align: center; padding: 16px;
+    justify-content: safe center; overflow-y: auto;
+  }
+  .hidden { display: none !important; }
+  h1 {
+    font-size: clamp(44px, 8vw, 104px); font-weight: 900; letter-spacing: .25em; padding-left: .25em;
+    color: #effcff;
+    text-shadow: 0 0 6px #fff, 0 0 18px var(--glow, var(--cyan)), 0 0 42px var(--glow, var(--cyan)), 0 0 80px var(--glow, var(--cyan));
+  }
+  .sub { letter-spacing: .6em; color: var(--cyan); font-size: 13px; }
+  .btns { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .row { display: flex; gap: 10px; align-items: center; font-size: 11px; letter-spacing: .2em; }
+  button {
+    font-family: inherit; background: transparent; color: var(--cyan);
+    border: 1px solid var(--cyan); padding: 12px 22px; letter-spacing: .2em; font-size: 12px; cursor: pointer;
+    box-shadow: 0 0 10px rgba(25,230,255,.25) inset, 0 0 10px rgba(25,230,255,.25);
+    transition: background .15s, color .15s, box-shadow .15s;
+  }
+  button:hover, button:focus-visible, button.padfocus { background: var(--cyan); color: var(--bg); box-shadow: 0 0 24px var(--cyan); outline: none; }
+  .row button { padding: 7px 12px; font-size: 10px; }
+  .row button.sel { background: rgba(25,230,255,.22); }
+  .help { font-size: 10px; letter-spacing: .15em; opacity: .65; line-height: 2; }
+</style>
+</head>
+<body>
+<div id="wrap">
+  <div id="hud"></div>
+  <div id="editorBar" class="hidden">
+    <div class="row">OUTIL :
+      <button data-tool="paint" class="sel">PINCEAU</button>
+      <button data-tool="erase">GOMME</button>
+      <button data-tool="rect">RECTANGLE</button>
+    </div>
+    <div class="row">TAILLE :
+      <button data-size="1" class="sel">1</button>
+      <button data-size="2">2</button>
+      <button data-size="3">3</button>
+    </div>
+    <div class="row">SYMETRIE :
+      <button data-sym="none">AUCUNE</button>
+      <button data-sym="mirror" class="sel">MIROIR</button>
+      <button data-sym="quad">4 COINS</button>
+    </div>
+    <div class="row">
+      <input id="circName" maxlength="20" placeholder="NOM DU CIRCUIT" spellcheck="false">
+      <button id="edSave">ENREGISTRER</button>
+      <button id="edTest">TESTER</button>
+      <button id="edClear">TOUT EFFACER</button>
+      <button id="edDelete">SUPPRIMER</button>
+      <button id="edBack">RETOUR</button>
+    </div>
+    <p id="edMsg" class="help">Clic gauche : dessiner - clic droit : effacer - les zones de départ sont protégées</p>
+  </div>
+  <div id="stage">
+    <canvas id="game"></canvas>
+    <div id="splitLine"></div>
+    <canvas id="minimap"></canvas>
+    <div id="banner"></div>
+    <div id="viewTag"></div>
+    <div id="stageTag"></div>
+    <div id="quickFeed"></div>
+    <div id="bubbles"></div>
+
+    <div id="menu" class="overlay">
+      <h1>TRON</h1>
+      <p class="sub">LIGHT CYCLES</p>
+      <div class="btns">
+        <button data-mode="solo">1 J vs 1 IA</button>
+        <button data-mode="solo3">1 J vs 3 IA</button>
+        <button data-mode="duel">DUEL 2 J</button>
+        <button data-mode="duo">2 J + 2 IA</button>
+      </div>
+      <div class="row">TOURNOI :
+        <button data-tourney="solo3">1 J + 3 IA</button>
+        <button data-tourney="duo">2 J + 2 IA</button>
+      </div>
+      <div class="row">EN LIGNE :
+        <button id="openOnline">JOUER EN LIGNE</button>
+        <button class="openFriends">CLASSEMENT AMIS</button>
+      </div>
+      <p id="recordLine" class="help"></p>
+      <div class="row">CIRCUIT :
+        <button id="circPrev">&lt;</button>
+        <span id="circLabel" style="min-width:170px;color:var(--cyan)">ARENE VIDE</span>
+        <button id="circNext">&gt;</button>
+        <button id="openEditor">EDITEUR</button>
+      </div>
+      <div class="row">MURS :
+        <button data-legacy="off" class="sel">CLASSIQUE</button>
+        <button data-legacy="on">LEGACY (S'EFFACENT)</button>
+      </div>
+      <div class="row">IA :
+        <button data-diff="facile">FACILE</button>
+        <button data-diff="normal" class="sel">NORMAL</button>
+        <button data-diff="difficile">DIFFICILE</button>
+      </div>
+      <div class="row">VUE :
+        <button data-view="2d">2D DESSUS</button>
+        <button data-view="3d">3D FILM</button>
+        <button data-view="chase">POURSUITE</button>
+      </div>
+      <div class="row">BONUS :
+        <button data-bonus="on" class="sel">OUI</button>
+        <button data-bonus="off">NON</button>
+      </div>
+      <p id="padStatus" class="sub" style="font-size:10px;letter-spacing:.3em"></p>
+      <p class="help">
+        J1 : Z Q S D (ou W A S D) - turbo ESPACE<br>
+        J2 : FLECHES - turbo ENTREE<br>
+        En solo les flèches marchent aussi - P pause - M tout le son - N musique - E moteurs<br>
+        V : changer de vue (2D / 3D / poursuite) à tout moment - C : mini-carte en poursuite<br>
+        En poursuite : Q / D ou GAUCHE / DROITE tournent par rapport à la moto<br>
+        Bonus : T turbo - F fantôme (traverse les murs) - R ralentit les autres - B bouclier<br>
+        Messages rapides : 1 GG - 2 BIEN JOUE - 3 OUPS - 4 A L'ATTAQUE (J2 : 7 8 9 0, manette : stick droit)<br>
+        Manette : croix / stick diriger - A ou RT turbo - LB / RB tourner - START pause - SELECT ou Y vue<br>
+        Legacy : les murs disparaissent au bout de 4 secondes<br>
+        Partie libre : premier à 5 manches - Tournoi : 5 manches aux règles différentes, classement aux points
+      </p>
+    </div>
+
+    <div id="pause" class="overlay hidden">
+      <h1>PAUSE</h1>
+      <div class="btns">
+        <button id="resume">REPRENDRE</button>
+        <button id="quit">MENU</button>
+      </div>
+    </div>
+
+    <div id="online" class="overlay hidden">
+      <p class="sub">MULTIJOUEUR</p>
+      <h1 style="font-size:clamp(32px,5vw,60px)">EN LIGNE</h1>
+      <div class="row">PSEUDO :
+        <input id="onName" maxlength="12" placeholder="TON PSEUDO" spellcheck="false" autocomplete="off">
+      </div>
+      <div id="onChoice">
+        <div class="btns">
+          <button id="onHost">CREER UNE PARTIE</button>
+          <button id="onShowJoin">REJOINDRE</button>
+        </div>
+      </div>
+      <div class="row hidden" id="onJoinRow">
+        <input id="onCode" maxlength="5" placeholder="CODE" spellcheck="false" autocomplete="off">
+        <button id="onJoin">REJOINDRE</button>
+      </div>
+      <div id="onRoom" class="hidden">
+        <p class="sub" style="font-size:11px">CODE DE LA PARTIE</p>
+        <p id="onCodeShow" class="room-code">-----</p>
+        <table class="ranking" id="onLobby"></table>
+        <div id="chat">
+          <div id="chatLog"></div>
+          <div class="row">
+            <input id="chatInput" maxlength="120" placeholder="Écris un message..." autocomplete="off" spellcheck="false">
+            <button id="chatSend">ENVOYER</button>
+          </div>
+        </div>
+      </div>
+      <div class="row hidden" id="onLocalRow">
+        <button id="onSplit">2 JOUEURS SUR CET ECRAN : NON</button>
+        <button class="openFriends">CLASSEMENT AMIS</button>
+      </div>
+      <div class="row hidden" id="onHostRow">
+        <button id="onFillAI" class="sel">COMPLETER AVEC DES IA : OUI</button>
+        <button id="onStart">LANCER LA PARTIE</button>
+        <button id="onStartTourney">LANCER UN TOURNOI</button>
+      </div>
+      <p class="help" id="onMsg">Crée une partie et donne le code à tes amis, ou rejoins la leur</p>
+      <button id="onBack">RETOUR</button>
+    </div>
+
+    <div id="friends" class="overlay hidden">
+      <p class="sub" id="lbSub">ENTRE AMIS</p>
+      <h1 style="font-size:clamp(28px,4.5vw,54px)">CLASSEMENT</h1>
+      <div class="row">
+        <button id="lbTabLocal" class="sel">ENTRE AMIS</button>
+        <button id="lbTabServer">SERVEUR EN LIGNE</button>
+      </div>
+      <div class="row hidden" id="lbServerRow">SERVEUR :
+        <input id="lbUrl" placeholder="http://localhost:3000" spellcheck="false" autocomplete="off">
+        <button id="lbSave">OK</button>
+      </div>
+      <table class="ranking" id="friendsTable"></table>
+      <p class="help" id="friendsInfo"></p>
+      <div class="btns">
+        <button id="friendsBack">RETOUR</button>
+        <button id="friendsClear">EFFACER L'HISTORIQUE</button>
+      </div>
+    </div>
+
+    <div id="standings" class="overlay hidden">
+      <p class="sub" id="stTitle">CLASSEMENT</p>
+      <table class="ranking" id="stTable"></table>
+      <p class="help" id="stNext"></p>
+      <div class="btns">
+        <button id="stContinue">MANCHE SUIVANTE</button>
+        <button id="stQuit">ABANDONNER</button>
+      </div>
+    </div>
+
+    <div id="final" class="overlay hidden">
+      <p class="sub">VAINQUEUR DU TOURNOI</p>
+      <h1 id="champion">CYAN</h1>
+      <table class="ranking" id="finalTable"></table>
+      <p class="sub" style="font-size:11px">MEILLEURS SCORES</p>
+      <table class="ranking records" id="recordsTable"></table>
+      <div class="btns">
+        <button id="tAgain">NOUVEAU TOURNOI</button>
+        <button id="tBack">MENU</button>
+      </div>
+    </div>
+
+    <div id="over" class="overlay hidden">
+      <p class="sub">FIN DE PARTIE</p>
+      <h1 id="winner">CYAN</h1>
+      <div class="btns">
+        <button id="again">REJOUER</button>
+        <button id="back">MENU</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- adresse du serveur de classement (remplie à la mise en ligne) -->
+<script src="config.js"></script>
+<!-- Three.js pour la vue 3D (si le CDN ne charge pas, le jeu reste en 2D) -->
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/build/three.min.js"></script>
+<!-- PeerJS pour le jeu en ligne (connexion directe entre navigateurs, WebRTC) -->
+<script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/shaders/CopyShader.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/shaders/LuminosityHighPassShader.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/postprocessing/EffectComposer.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/postprocessing/MaskPass.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/postprocessing/RenderPass.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/postprocessing/ShaderPass.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/postprocessing/UnrealBloomPass.js"></script>
+
+<script>
+// ---------- Constantes ----------
+const COLS = 100, ROWS = 64;
+const BASE_SPEED = 17;      // cases par seconde au début d'une manche
+const SPEED_RAMP = 0.25;    // accélération par seconde
+const MAX_EXTRA = 9;
+const BOOST_MULT = 1.8;
+const BOOST_MAX = 1.4;      // secondes de turbo
+const BOOST_REGEN = 0.3;
+const WIN_SCORE = 5;
+
+const DX = [0, 1, 0, -1], DY = [-1, 0, 1, 0]; // haut, droite, bas, gauche
+const ANGLES = [-Math.PI / 2, 0, Math.PI / 2, Math.PI];
+
+const RIDERS = [
+  { name: 'CYAN', color: '#19e6ff' },
+  { name: 'ORANGE', color: '#ff8a1f' },
+  { name: 'MAGENTA', color: '#ff3fd8' },
+  { name: 'VERT', color: '#a8ff3a' },
+];
+const SPAWNS = [
+  { x: Math.floor(COLS * 0.15), y: Math.floor(ROWS / 2), dir: 1 },
+  { x: Math.floor(COLS * 0.85), y: Math.floor(ROWS / 2), dir: 3 },
+  { x: Math.floor(COLS / 2) + 6, y: Math.floor(ROWS * 0.12), dir: 2 },
+  { x: Math.floor(COLS / 2) - 6, y: Math.floor(ROWS * 0.88), dir: 0 },
+];
+const MODES = {
+  solo:  ['h1', 'ai'],
+  solo3: ['h1', 'ai', 'ai', 'ai'],
+  duel:  ['h1', 'h2'],
+  duo:   ['h1', 'h2', 'ai', 'ai'],
+};
+const DIFF = {
+  facile:    { cap: 40,  noise: 3, err: 0.03, turn: 0.03 },
+  normal:    { cap: 220, noise: 1.5, err: 0.005, turn: 0.015 },
+  difficile: { cap: 900, noise: 1, err: 0, turn: 0.01 },
+};
+const BONUS_TYPES = {
+  turbo:  { letter: 'T', label: 'TURBO',    color: '#ffe14a' },
+  ghost:  { letter: 'F', label: 'FANTOME',  color: '#f2f2ff' },
+  slow:   { letter: 'R', label: 'RALENTI',  color: '#4a7dff' },
+  shield: { letter: 'B', label: 'BOUCLIER', color: '#b07aff' },
+};
+const LEGACY_LIFE = 4;       // mode Legacy : durée de vie d'un mur, en secondes
+const BONUS_MAX = 3;        // bonus présents en même temps sur la grille
+const BONUS_LIFE = 12;       // secondes avant disparition
+const RUSH_TIME = 2.5, GHOST_TIME = 3, SLOW_TIME = 4, SLOW_MULT = 0.6;
+const KEYS_P1 = { KeyW: 0, KeyD: 1, KeyS: 2, KeyA: 3 };
+const KEYS_P2 = { ArrowUp: 0, ArrowRight: 1, ArrowDown: 2, ArrowLeft: 3 };
+const BOOST_P1 = ['Space', 'ShiftLeft'];
+const BOOST_P2 = ['Enter', 'NumpadEnter', 'ShiftRight', 'ControlRight', 'Numpad0'];
+
+// ---------- Etat ----------
+const canvas = document.getElementById('game');
+const ctx = canvas.getContext('2d');
+const bg = document.createElement('canvas');
+const bgCtx = bg.getContext('2d');
+
+let cell = 8, W = 0, H = 0;
+let state = 'menu';          // menu | countdown | play | roundover | over | pause
+let pausedFrom = null;
+let mode = 'solo', difficulty = 'normal';
+let players = [], scores = [];
+let grid = new Uint8Array(COLS * ROWS);
+let timer = 0, roundTime = 0, timeScale = 1, shake = 0;
+let message = '', messageColor = '#fff';
+let particles = [], rings = [];
+let bonuses = [], bonusTimer = 0, bonusesOn = true, legacy = false, bonusSeq = 0;
+let net = null; // partie en ligne : { role: 'host' | 'guest', ... }
+let view = '3d';
+try { view = localStorage.getItem('tron-view') || '3d'; } catch (e) {}
+
+// ---------- Mise en page ----------
+function resize() {
+  const maxW = window.innerWidth - 32;
+  const maxH = window.innerHeight - 110;
+  cell = Math.max(4, Math.floor(Math.min(maxW / COLS, maxH / ROWS)));
+  W = COLS * cell; H = ROWS * cell;
+  const dpr = window.devicePixelRatio || 1;
+  for (const c of [canvas, bg]) { c.width = W * dpr; c.height = H * dpr; }
+  canvas.style.width = W + 'px'; canvas.style.height = H + 'px';
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  bgCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  drawBackground();
+  if (three) resize3D();
+  resizeMinimap();
+  drawObstacleLayer(editor ? editor.cells : new Set(activeCircuitCells()));
+}
+
+function drawBackground() {
+  bgCtx.fillStyle = '#04060d';
+  bgCtx.fillRect(0, 0, W, H);
+  const g = bgCtx.createRadialGradient(W / 2, H / 2, 0, W / 2, H / 2, Math.max(W, H) * 0.7);
+  g.addColorStop(0, 'rgba(25,230,255,0.07)');
+  g.addColorStop(1, 'rgba(0,0,0,0)');
+  bgCtx.fillStyle = g;
+  bgCtx.fillRect(0, 0, W, H);
+  for (let i = 0; i <= COLS; i += 4) line(i * cell, 0, i * cell, H, i % 20 === 0 ? 0.22 : 0.08);
+  for (let j = 0; j <= ROWS; j += 4) line(0, j * cell, W, j * cell, j % 20 === 0 ? 0.22 : 0.08);
+  function line(x1, y1, x2, y2, a) {
+    bgCtx.strokeStyle = `rgba(25,230,255,${a})`;
+    bgCtx.lineWidth = 1;
+    bgCtx.beginPath(); bgCtx.moveTo(x1 + 0.5, y1 + 0.5); bgCtx.lineTo(x2 + 0.5, y2 + 0.5); bgCtx.stroke();
+  }
+}
+
+// ---------- Partie ----------
+function startGame(m) {
+  if (m !== 'online') netLeave();
+  endTournament();
+  mode = m;
+  scores = MODES[mode].map(() => 0);
+  buildHud();
+  newRound();
+  show(null);
+}
+
+// ---------- Tournoi ----------
+const TOURNEY_STAGES = [
+  { name: 'CLASSIQUE',      legacy: false, bonus: false, mult: 1 },
+  { name: 'BONUS',          legacy: false, bonus: true,  mult: 1 },
+  { name: 'LEGACY',         legacy: true,  bonus: false, mult: 1 },
+  { name: 'LEGACY + BONUS', legacy: true,  bonus: true,  mult: 1 },
+  { name: 'FINALE',         legacy: false, bonus: true,  mult: 2 },
+];
+const PLACE_POINTS = [10, 6, 3, 1]; // points selon la place dans la manche (1er, 2e, 3e, 4e)
+let tourney = null, savedOpts = null, lastTourneyMode = 'solo3';
+
+function startTournament(m) {
+  endTournament();
+  savedOpts = { legacy, bonusesOn }; // les réglages du menu sont rendus à la fin du tournoi
+  mode = m;
+  lastTourneyMode = m;
+  scores = MODES[mode].map(() => 0);
+  tourney = { mode: m, stage: 0, riders: MODES[mode].map(() => ({ points: 0, wins: 0, last: 0, results: [] })) };
+  buildHud();
+  newRound();
+  show(null);
+}
+
+function endTournament() {
+  tourney = null;
+  if (savedOpts) { legacy = savedOpts.legacy; bonusesOn = savedOpts.bonusesOn; savedOpts = null; }
+  document.getElementById('stageTag').style.display = 'none';
+}
+
+function stageLabel() {
+  return `MANCHE ${tourney.stage + 1}/${TOURNEY_STAGES.length} : ${TOURNEY_STAGES[tourney.stage].name}`;
+}
+
+// Points de la manche : la place dépend de l'ordre d'élimination
+function awardStage() {
+  const st = TOURNEY_STAGES[tourney.stage];
+  for (const p of players) {
+    const place = p.alive ? 1 : (p.place || players.length);
+    const r = tourney.riders[p.id];
+    r.last = PLACE_POINTS[place - 1] * st.mult;
+    r.points += r.last;
+    r.results.push(place);
+    if (place === 1) r.wins++;
+  }
+}
+
+// Classement : points, puis nombre de manches gagnées, puis meilleure place en finale
+function ranking() {
+  return tourney.riders
+    .map((r, id) => ({ ...r, id, kind: MODES[tourney.mode][id] }))
+    .sort((a, b) => b.points - a.points || b.wins - a.wins ||
+      (a.results[a.results.length - 1] || 9) - (b.results[b.results.length - 1] || 9));
+}
+
+function riderLabel(id, kind) {
+  if (kind === 'ai') return RIDERS[id].name + ' (IA)';
+  if (net) return RIDERS[id].name + hudLabel(kind, id);
+  return RIDERS[id].name + (kind === 'h1' ? ' (J1)' : ' (J2)');
+}
+
+// en ligne, seul l'hôte fait avancer le tournoi : les invités voient un bouton d'attente
+function hostOnlyButton(id, label) {
+  const b = document.getElementById(id);
+  b.textContent = isGuest() ? "EN ATTENTE DE L'HOTE" : label;
+  b.disabled = isGuest();
+}
+
+function rankingRows(rows, withGain) {
+  const head = `<tr><th>#</th><th style="text-align:left">PILOTE</th><th>POINTS</th><th>VICT.</th>${
+    TOURNEY_STAGES.map((s, i) => `<th>M${i + 1}</th>`).join('')}</tr>`;
+  return head + rows.map((r, i) => `
+    <tr class="${i === 0 ? 'first' : ''}">
+      <td>${i + 1}</td>
+      <td class="who" style="--c:${RIDERS[r.id].color}">${escapeHtml(riderLabel(r.id, r.kind))}</td>
+      <td class="pts">${r.points}${withGain && r.last ? `<span class="gain">+${r.last}</span>` : ''}</td>
+      <td>${r.wins}</td>
+      ${TOURNEY_STAGES.map((s, k) => `<td>${r.results[k] ? r.results[k] + (r.results[k] === 1 ? 'er' : 'e') : '-'}</td>`).join('')}
+    </tr>`).join('');
+}
+
+function showStandings() {
+  state = 'standings';
+  document.getElementById('stTitle').textContent = `CLASSEMENT APRES LA MANCHE ${tourney.stage + 1}/${TOURNEY_STAGES.length}`;
+  document.getElementById('stTable').innerHTML = rankingRows(ranking(), true);
+  const next = TOURNEY_STAGES[tourney.stage + 1];
+  document.getElementById('stNext').textContent =
+    `Prochaine manche : ${next.name}${next.mult > 1 ? ' - POINTS DOUBLES' : ''}`;
+  hostOnlyButton('stContinue', 'MANCHE SUIVANTE');
+  placeChat('standings');
+  show('standings');
+}
+
+function nextStage() {
+  tourney.stage++;
+  newRound();
+  show(null);
+}
+
+// ---------- Records (gardés dans le navigateur) ----------
+// si le navigateur bloque le stockage, les records tiennent au moins le temps de la session
+let memRecords = [];
+function loadRecords() {
+  try {
+    const saved = JSON.parse(localStorage.getItem('tron-records'));
+    if (saved) return saved;
+  } catch (e) {}
+  return memRecords.slice();
+}
+function saveRecords(list) {
+  memRecords = list.slice();
+  try { localStorage.setItem('tron-records', JSON.stringify(list)); } catch (e) {}
+}
+
+function showFinal() {
+  state = 'final';
+  const rows = ranking();
+  const champ = rows[0];
+  const title = document.getElementById('champion');
+  title.textContent = (net && net.names && net.names[champ.id]) || RIDERS[champ.id].name;
+  title.style.setProperty('--glow', RIDERS[champ.id].color);
+  document.getElementById('finalTable').innerHTML = rankingRows(rows, false);
+
+  // chaque joueur de CET écran entre au tableau des records avec son total (en ligne, chacun garde les siens)
+  const stamp = Date.now();
+  let records = loadRecords();
+  rows.forEach((r, i) => {
+    if (r.kind !== 'h1' && r.kind !== 'h2') return;
+    records.push({ who: net ? ((net.names && net.names[r.id]) || RIDERS[r.id].name) + ' (EN LIGNE)' : riderLabel(r.id, r.kind), color: RIDERS[r.id].color,
+      points: r.points, rank: i + 1, diff: net ? 'EN LIGNE' : difficulty.toUpperCase(),
+      date: new Date().toLocaleDateString('fr-FR'), stamp });
+  });
+  records.sort((a, b) => b.points - a.points);
+  records = records.slice(0, 8);
+  saveRecords(records);
+  document.getElementById('recordsTable').innerHTML =
+    '<tr><th>#</th><th style="text-align:left">PILOTE</th><th>POINTS</th><th>PLACE</th><th>IA</th><th>DATE</th></tr>' +
+    records.map((r, i) => `
+      <tr class="${r.stamp === stamp ? 'new' : ''}">
+        <td>${i + 1}</td><td class="who" style="--c:${escapeHtml(r.color)}">${escapeHtml(r.who)}</td><td class="pts">${escapeHtml(r.points)}</td>
+        <td>${escapeHtml(r.rank)}${r.rank === 1 ? 'er' : 'e'}</td><td>${escapeHtml(r.diff)}</td><td>${escapeHtml(r.date)}</td>
+      </tr>`).join('');
+  updateRecordLine();
+  hostOnlyButton('tAgain', 'NOUVEAU TOURNOI');
+  placeChat('final');
+  if (net && net.role === 'host') hostRecordResult('tournoi', resultEntries('tournoi'));
+  show('final');
+}
+
+function updateRecordLine() {
+  const best = loadRecords()[0];
+  document.getElementById('recordLine').textContent = best
+    ? `Record du tournoi : ${best.points} pts - ${best.who} (${best.date})`
+    : 'Aucun record de tournoi pour le moment';
+}
+
+function newRound() {
+  for (const p of players) stopEngine(p);
+  if (tourney) {
+    const st = TOURNEY_STAGES[tourney.stage];
+    legacy = st.legacy;
+    bonusesOn = st.bonus;
+    const tag = document.getElementById('stageTag');
+    tag.textContent = 'TOURNOI - ' + stageLabel() + (st.mult > 1 ? ' - POINTS DOUBLES' : '');
+    tag.style.display = 'block';
+  }
+  grid.fill(0);
+  for (const i of activeCircuitCells()) grid[i] = OBSTACLE;
+  particles = []; rings = [];
+  bonuses = []; bonusTimer = 3 + Math.random() * 2;
+  if (three) reset3D();
+  roundTime = 0; timeScale = 1; shake = 0;
+  players = MODES[mode].map((kind, i) => {
+    const s = SPAWNS[i];
+    const p = {
+      id: i, ...RIDERS[i], kind, ai: kind === 'ai',
+      x: s.x, y: s.y, px: s.x, py: s.y, dir: s.dir,
+      queue: [], progress: 0, alive: true, fade: 1, cleared: false,
+      corners: [{ x: s.x, y: s.y, i: 0 }], cells: [s.y * COLS + s.x],
+      trail: [{ x: s.x, y: s.y, t: 0, owned: true }], tail: 0, // chaque case parcourue, avec l'instant du passage
+      boost: BOOST_MAX, boosting: false, padBoost: false,
+      rush: 0, ghost: 0, slow: 0, shield: false, // effets des bonus
+    };
+    grid[s.y * COLS + s.x] = i + 1;
+    return p;
+  });
+  if (net && net.role === 'host') {
+    players.forEach((p, i) => { p.peer = net.roster[i].peer; p.sub = net.roster[i].sub; });
+    net.round++;
+  }
+  updateHud();
+  state = 'countdown';
+  timer = 3;
+  beep(440, 0.12);
+}
+
+function humans() { return players.filter(p => !p.ai); }
+// joueurs qui jouent sur CET écran (en ligne, les autres humains sont à distance)
+function localHumans() { return players.filter(p => p.kind === 'h1' || p.kind === 'h2'); }
+
+function queueDir(p, d) {
+  const last = p.queue.length ? p.queue[p.queue.length - 1] : p.dir;
+  if (d === last || d === (last + 2) % 4) return;
+  if (p.queue.length < 3) p.queue.push(d);
+}
+
+function update(dt) {
+  updateEffects(dt);
+  if (net && net.role === 'guest') return guestUpdate(dt); // l'invité ne simule rien : il affiche l'état reçu
+
+  if (state === 'countdown') {
+    const before = Math.ceil(timer);
+    timer -= dt;
+    if (Math.ceil(timer) !== before && timer > 0) beep(440, 0.12);
+    if (timer <= 0) { state = 'play'; beep(880, 0.25); }
+    return;
+  }
+  if (state === 'roundover') {
+    timer -= dt;
+    fadeDead(dt);
+    if (timer <= 0) {
+      if (tourney) return tourney.stage + 1 >= TOURNEY_STAGES.length ? showFinal() : showStandings();
+      const champ = scores.findIndex(s => s >= WIN_SCORE);
+      if (champ >= 0) endGame(champ); else newRound();
+    }
+    return;
+  }
+  if (state !== 'play') return;
+
+  dt *= timeScale;
+  roundTime += dt;
+  const speed = BASE_SPEED + Math.min(MAX_EXTRA, roundTime * SPEED_RAMP);
+
+  for (const p of players) {
+    if (!p.alive) continue;
+    let s = speed;
+    if (p.rush > 0) s *= BOOST_MULT;
+    else if (wantsBoost(p) && p.boost > 0) { s *= BOOST_MULT; p.boost = Math.max(0, p.boost - dt); }
+    else if (!wantsBoost(p)) p.boost = Math.min(BOOST_MAX, p.boost + dt * BOOST_REGEN);
+    if (p.slow > 0) s *= SLOW_MULT;
+    p.progress += s * dt;
+    p.rush = Math.max(0, p.rush - dt);
+    p.ghost = Math.max(0, p.ghost - dt);
+    p.slow = Math.max(0, p.slow - dt);
+  }
+
+  if (bonusesOn) updateBonuses(dt);
+
+  // Sous-pas : chaque moto avance case par case, résolution simultanée des collisions
+  for (;;) {
+    const movers = players.filter(p => p.alive && p.progress >= 1);
+    if (!movers.length) break;
+    step(movers);
+  }
+  if (legacy) eraseOldWalls();
+
+  fadeDead(dt);
+
+  const alive = players.filter(p => p.alive);
+  if (alive.length <= 1) return endRound(alive[0]);
+  // Tous les humains sont morts : on accélère la fin de manche entre IA
+  if (humans().length && humans().every(p => !p.alive)) timeScale = 3;
+}
+
+function step(movers) {
+  const targets = movers.map(p => {
+    p.progress -= 1;
+    const nd = p.ai ? aiDecide(p) : (p.queue.length ? p.queue.shift() : p.dir);
+    if (nd !== p.dir) { p.corners.push({ x: p.x, y: p.y, i: p.trail.length - 1 }); p.dir = nd; }
+    return { p, x: p.x + DX[p.dir], y: p.y + DY[p.dir] };
+  });
+
+  const dead = new Set();
+  for (const t of targets) {
+    const outside = t.x < 0 || t.y < 0 || t.x >= COLS || t.y >= ROWS;
+    // en mode fantôme, seuls les bords de l'arène arrêtent la moto
+    const g = outside ? 0 : grid[t.y * COLS + t.x];
+    // les obstacles du circuit arrêtent aussi les fantômes
+    const hit = outside || g === OBSTACLE || (t.p.ghost <= 0 && g !== 0);
+    if (hit && !useShield(t)) dead.add(t.p);
+  }
+  for (let i = 0; i < targets.length; i++)
+    for (let j = i + 1; j < targets.length; j++)
+      if (targets[i].x === targets[j].x && targets[i].y === targets[j].y) { dead.add(targets[i].p); dead.add(targets[j].p); }
+
+  // place des éliminés : les motos détruites au même instant sont ex aequo
+  const placeIfDead = players.filter(p => p.alive && !dead.has(p)).length + 1;
+  for (const { p, x, y } of targets) {
+    p.px = p.x; p.py = p.y;
+    if (dead.has(p)) { p.place = placeIfDead; kill(p); continue; }
+    p.x = x; p.y = y;
+    const idx = y * COLS + x;
+    // un fantôme qui traverse un mur ne s'approprie pas la case de l'autre
+    const owned = !grid[idx];
+    if (owned) { grid[idx] = p.id + 1; p.cells.push(idx); }
+    p.trail.push({ x, y, t: roundTime, owned });
+    if (bonusesOn) checkPickup(p);
+  }
+}
+
+// Mode Legacy : les murs plus vieux que LEGACY_LIFE secondes se désagrègent et libèrent la place
+function eraseOldWalls() {
+  const limit = roundTime - LEGACY_LIFE;
+  for (const p of players) {
+    if (!p.alive) continue;
+    while (p.tail < p.trail.length - 1 && p.trail[p.tail].t < limit) {
+      const c = p.trail[p.tail];
+      const idx = c.y * COLS + c.x;
+      if (c.owned && grid[idx] === p.id + 1) grid[idx] = 0;
+      if (Math.random() < 0.35) {
+        particles.push({
+          x: (c.x + 0.5) * cell, y: (c.y + 0.5) * cell, h: Math.random() * WALL_H, vh: 2 + Math.random() * 3,
+          vx: (Math.random() - 0.5) * cell * 4, vy: (Math.random() - 0.5) * cell * 4,
+          life: 0.3 + Math.random() * 0.4, max: 0.7, color: p.color, size: cell * 0.2,
+        });
+      }
+      p.tail++;
+    }
+  }
+}
+
+// Points du mur à dessiner (en cases) : de la plus ancienne case encore active jusqu'au dernier virage
+function trailPoints(p) {
+  if (p.netPts) return p.netPts; // invité en ligne : points calculés par l'hôte
+  const a = p.trail[p.tail];
+  let start = { x: a.x + 0.5, y: a.y + 0.5 };
+  // en Legacy, le bout du mur recule en continu plutôt que case par case
+  const b = p.trail[p.tail + 1];
+  if (legacy && b && p.alive) {
+    const f = Math.min(1, Math.max(0, (roundTime - LEGACY_LIFE - a.t) / Math.max(1e-6, b.t - a.t)));
+    start = { x: start.x + (b.x - a.x) * f, y: start.y + (b.y - a.y) * f };
+  }
+  const pts = [start];
+  for (const c of p.corners) if (c.i > p.tail) pts.push({ x: c.x + 0.5, y: c.y + 0.5 });
+  return pts;
+}
+
+// Le bouclier évite un crash : la moto bifurque d'elle-même vers un côté libre
+function useShield(t) {
+  const p = t.p;
+  if (!p.shield) return false;
+  const sides = Math.random() < 0.5 ? [3, 1] : [1, 3];
+  for (const s of sides) {
+    const d = (p.dir + s) % 4, nx = p.x + DX[d], ny = p.y + DY[d];
+    if (blocked(nx, ny)) continue;
+    p.corners.push({ x: p.x, y: p.y, i: p.trail.length - 1 });
+    p.dir = d; p.queue = [];
+    t.x = nx; t.y = ny;
+    p.shield = false;
+    rings.push({ x: (p.x + 0.5) * cell, y: (p.y + 0.5) * cell, r: cell, life: 0.6, color: BONUS_TYPES.shield.color });
+    beep(220, 0.2);
+    if (!p.ai) rumble(p, 200, 0.7);
+    return true;
+  }
+  return false;
+}
+
+// ---------- Bonus ----------
+function updateBonuses(dt) {
+  for (const b of bonuses) b.life -= dt;
+  bonuses = bonuses.filter(b => b.life > 0);
+  bonusTimer -= dt;
+  if (bonusTimer <= 0 && bonuses.length < BONUS_MAX) {
+    spawnBonus();
+    bonusTimer = 4 + Math.random() * 3;
+  }
+}
+
+function spawnBonus() {
+  const types = Object.keys(BONUS_TYPES);
+  for (let tries = 0; tries < 60; tries++) {
+    const x = 3 + ((Math.random() * (COLS - 6)) | 0), y = 3 + ((Math.random() * (ROWS - 6)) | 0);
+    let ok = true;
+    // zone libre de 5x5 cases autour du bonus
+    for (let j = -2; j <= 2 && ok; j++)
+      for (let i = -2; i <= 2 && ok; i++) if (grid[(y + j) * COLS + x + i]) ok = false;
+    // pas collé à une moto ni à un autre bonus
+    for (const p of players) if (p.alive && Math.abs(p.x - x) + Math.abs(p.y - y) < 8) ok = false;
+    for (const b of bonuses) if (Math.abs(b.x - x) + Math.abs(b.y - y) < 6) ok = false;
+    if (!ok) continue;
+    bonuses.push({ id: ++bonusSeq, x, y, type: types[(Math.random() * types.length) | 0], life: BONUS_LIFE, born: performance.now() });
+    return;
+  }
+}
+
+// Un bonus se ramasse en passant dessus ou juste à côté
+function checkPickup(p) {
+  const b = bonuses.find(b => Math.abs(b.x - p.x) <= 1 && Math.abs(b.y - p.y) <= 1);
+  if (!b) return;
+  bonuses = bonuses.filter(o => o !== b);
+  if (b.type === 'turbo') { p.rush = RUSH_TIME; p.boost = BOOST_MAX; }
+  if (b.type === 'ghost') p.ghost = GHOST_TIME;
+  if (b.type === 'slow') for (const o of players) if (o !== p && o.alive) o.slow = SLOW_TIME;
+  if (b.type === 'shield') p.shield = true;
+  pickupFx(b);
+  if (p.kind === 'h1' || p.kind === 'h2') rumble(p, 80, 0.3);
+}
+
+// gerbe de particules + onde + son au ramassage (aussi utilisé par les invités en ligne)
+function pickupFx(b) {
+  const color = BONUS_TYPES[b.type].color;
+  const cx = (b.x + 0.5) * cell, cy = (b.y + 0.5) * cell;
+  for (let i = 0; i < 30; i++) {
+    const a = Math.random() * Math.PI * 2, v = (0.3 + Math.random()) * cell * 18;
+    particles.push({ x: cx, y: cy, h: 1.4, vh: 3 + Math.random() * 8, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: 0.4 + Math.random() * 0.4, max: 0.8, color, size: cell * (0.12 + Math.random() * 0.25) });
+  }
+  rings.push({ x: cx, y: cy, r: cell, life: 0.6, color });
+  pickupSound();
+}
+
+function blocked(x, y) {
+  return x < 0 || y < 0 || x >= COLS || y >= ROWS || grid[y * COLS + x] !== 0;
+}
+
+function kill(p) {
+  p.alive = false;
+  p.px = p.x; p.py = p.y; p.progress = 0;
+  crashFx(p);
+}
+
+// effets visuels et sonores d'un crash (aussi utilisés par les invités en ligne)
+function crashFx(p) {
+  stopEngine(p, true);
+  const cx = (p.x + 0.5) * cell, cy = (p.y + 0.5) * cell;
+  for (let i = 0; i < 70; i++) {
+    const a = Math.random() * Math.PI * 2, v = (0.3 + Math.random()) * cell * 28;
+    particles.push({ x: cx, y: cy, h: 0.6, vh: 4 + Math.random() * 14, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: 0.5 + Math.random() * 0.7, max: 1.2, color: Math.random() < 0.3 ? '#ffffff' : p.color, size: cell * (0.15 + Math.random() * 0.35) });
+  }
+  rings.push({ x: cx, y: cy, r: cell, life: 0.6, color: p.color });
+  shake = cell * 1.3;
+  crashSound();
+  if (p.kind === 'h1' || p.kind === 'h2') rumble(p, 400, 1);
+  updateHud();
+}
+
+function fadeDead(dt) {
+  for (const p of players) {
+    if (p.alive || p.fade <= 0) continue;
+    p.fade = Math.max(0, p.fade - dt * 1.1);
+    // le mur du joueur éliminé disparaît : la place se libère
+    if (p.fade < 0.4 && !p.cleared) {
+      for (const i of p.cells) if (grid[i] === p.id + 1) grid[i] = 0;
+      p.cleared = true;
+    }
+  }
+}
+
+function endRound(winner) {
+  state = 'roundover';
+  timer = 2.2;
+  timeScale = 1;
+  if (tourney) awardStage();
+  if (winner) {
+    if (!tourney) scores[winner.id]++;
+    message = `${winner.name} REMPORTE LA MANCHE`;
+    messageColor = winner.color;
+  } else {
+    message = 'EGALITE';
+    messageColor = '#ffffff';
+  }
+  updateHud();
+}
+
+function endGame(champ) {
+  state = 'over';
+  if (net) net.champ = champ;
+  const w = document.getElementById('winner');
+  w.textContent = (net && net.names && net.names[champ]) || RIDERS[champ].name;
+  w.style.setProperty('--glow', RIDERS[champ].color);
+  // en ligne, seul l'hôte relance la partie
+  document.getElementById('again').textContent = net && net.role === 'guest' ? "EN ATTENTE DE L'HOTE" : 'REJOUER';
+  document.getElementById('again').disabled = !!(net && net.role === 'guest');
+  placeChat('over'); // en ligne : on peut discuter avant la revanche
+  // classement entre amis : places selon le nombre de manches gagnées (ex aequo possibles)
+  if (net && net.role === 'host') hostRecordResult('partie', resultEntries('partie'));
+  show('over');
+}
+
+// ---------- IA ----------
+const visit = new Int32Array(COLS * ROWS);
+const fq = new Int32Array(COLS * ROWS);
+let stamp = 0;
+
+// Compte l'espace libre accessible depuis (sx, sy), plafonné à cap
+function flood(sx, sy, cap, avoid) {
+  stamp++;
+  for (const a of avoid) visit[a] = stamp;
+  let head = 0, tail = 0, count = 0;
+  const s = sy * COLS + sx;
+  fq[tail++] = s; visit[s] = stamp;
+  while (head < tail && count < cap) {
+    const c = fq[head++]; count++;
+    const cx = c % COLS, cy = (c / COLS) | 0;
+    for (let d = 0; d < 4; d++) {
+      const nx = cx + DX[d], ny = cy + DY[d];
+      if (nx < 0 || ny < 0 || nx >= COLS || ny >= ROWS) continue;
+      const n = ny * COLS + nx;
+      if (visit[n] === stamp || grid[n]) continue;
+      visit[n] = stamp; fq[tail++] = n;
+    }
+  }
+  return count;
+}
+
+function aiDecide(p) {
+  const lvl = DIFF[difficulty];
+  // cases où les adversaires vont arriver au prochain pas
+  const avoid = [];
+  for (const o of players) {
+    if (o === p || !o.alive) continue;
+    const nx = o.x + DX[o.dir], ny = o.y + DY[o.dir];
+    if (!blocked(nx, ny)) avoid.push(ny * COLS + nx);
+  }
+  // bonus le plus proche (s'il n'est pas trop loin)
+  let goal = null, goalDist = 20;
+  for (const b of bonuses) {
+    const dist = Math.abs(b.x - p.x) + Math.abs(b.y - p.y);
+    if (dist < goalDist) { goal = b; goalDist = dist; }
+  }
+  const opts = [p.dir, (p.dir + 3) % 4, (p.dir + 1) % 4];
+  const safe = [];
+  let best = p.dir, bestScore = -Infinity;
+  for (const d of opts) {
+    const nx = p.x + DX[d], ny = p.y + DY[d];
+    let score;
+    if (blocked(nx, ny)) score = -1e6;
+    else {
+      safe.push(d);
+      const idx = ny * COLS + nx;
+      score = flood(nx, ny, lvl.cap, avoid.filter(a => a !== idx));
+      if (avoid.includes(idx)) score -= lvl.cap * 0.8;
+      if (d === p.dir) score += Math.random() < lvl.turn ? -8 : 6;
+      // va chercher le bonus seulement si la place ne manque pas
+      if (goal && score >= lvl.cap * 0.9) score += (goalDist - (Math.abs(goal.x - nx) + Math.abs(goal.y - ny))) * 5;
+      score += Math.random() * lvl.noise;
+    }
+    if (score > bestScore) { bestScore = score; best = d; }
+  }
+  if (safe.length && Math.random() < lvl.err) best = safe[(Math.random() * safe.length) | 0];
+  return best;
+}
+
+// ---------- Rendu ----------
+// Position affichée de la moto, en cases (interpolée entre deux pas)
+function headCell(p) {
+  const t = p.alive ? Math.min(1, p.progress) : 1;
+  // invité en ligne : entre deux paquets de l'hôte, la moto continue tout droit (extrapolation)
+  const extra = p.netPts && p.alive ? Math.max(0, p.progress - 1) : 0;
+  return {
+    x: p.px + (p.x - p.px) * t + DX[p.dir] * extra + 0.5,
+    y: p.py + (p.y - p.py) * t + DY[p.dir] * extra + 0.5,
+  };
+}
+
+function headPos(p) {
+  const h = headCell(p);
+  return { x: h.x * cell, y: h.y * cell };
+}
+
+function render() {
+  if (state === 'editor') { setBanner('', '', 0); placeBubbles3D(null); return renderEditor(); }
+  if (state === 'countdown') setBanner(timer > 0 ? String(Math.ceil(timer)) : 'GO', '#19e6ff', cell * 9);
+  else if (state === 'roundover') setBanner(message, messageColor, cell * 3.2);
+  else setBanner('', '', 0);
+
+  if (view !== '2d' && three) render3D();
+  else render2D();
+}
+
+function render2D() {
+  if (three) placeBubbles3D(null); // en 2D, les bulles sont dessinées dans le canvas
+  ctx.save();
+  ctx.clearRect(0, 0, W, H);
+  if (shake > 0.2) ctx.translate((Math.random() - 0.5) * shake, (Math.random() - 0.5) * shake);
+  ctx.drawImage(bg, 0, 0, W, H);
+  ctx.drawImage(obsLayer, 0, 0, W, H);
+
+  for (const p of players) drawTrail(p);
+  drawBonuses();
+  for (const p of players) if (p.alive) drawBike(p);
+  for (const p of players) drawSpeech(p);
+  drawEffects();
+  ctx.restore();
+}
+
+// les bonus clignotent pendant leurs 2 dernières secondes
+function bonusVisible(b) {
+  return b.life > 2 || Math.floor(b.life * 8) % 2 === 0;
+}
+
+function drawBonuses() {
+  const t = performance.now() / 1000;
+  for (const b of bonuses) {
+    if (!bonusVisible(b)) continue;
+    const def = BONUS_TYPES[b.type];
+    const cx = (b.x + 0.5) * cell, cy = (b.y + 0.5) * cell;
+    const size = cell * 1.5 * (1 + 0.12 * Math.sin(t * 6));
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.save();
+    ctx.rotate(Math.PI / 4 + t * 1.5);
+    ctx.shadowColor = def.color; ctx.shadowBlur = cell * 2;
+    ctx.fillStyle = def.color + '33';
+    ctx.strokeStyle = def.color; ctx.lineWidth = cell * 0.25;
+    ctx.fillRect(-size / 2, -size / 2, size, size);
+    ctx.strokeRect(-size / 2, -size / 2, size, size);
+    ctx.restore();
+    ctx.font = `900 ${cell * 1.1}px Orbitron, system-ui, sans-serif`;
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillStyle = '#ffffff';
+    ctx.fillText(def.letter, 0, cell * 0.05);
+    ctx.restore();
+  }
+}
+
+function drawTrail(p) {
+  if (p.fade <= 0) return;
+  const h = headPos(p);
+  ctx.save();
+  ctx.globalAlpha = p.alive ? 1 : p.fade * (0.6 + Math.random() * 0.4);
+  ctx.lineJoin = 'miter'; ctx.lineCap = 'square';
+  ctx.beginPath();
+  const pts = trailPoints(p);
+  ctx.moveTo(pts[0].x * cell, pts[0].y * cell);
+  for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i].x * cell, pts[i].y * cell);
+  ctx.lineTo(h.x, h.y);
+  ctx.shadowColor = p.color; ctx.shadowBlur = cell * 1.6;
+  ctx.strokeStyle = p.color; ctx.lineWidth = cell * 0.55;
+  ctx.stroke();
+  ctx.shadowBlur = 0;
+  ctx.strokeStyle = 'rgba(255,255,255,0.8)'; ctx.lineWidth = cell * 0.16;
+  ctx.stroke();
+  ctx.restore();
+}
+
+function drawBike(p) {
+  const h = headPos(p);
+  ctx.save();
+  ctx.translate(h.x, h.y);
+  ctx.rotate(ANGLES[p.dir]);
+  const len = cell * 2.4, wid = cell * 1.0;
+  if (p.shield) {
+    ctx.strokeStyle = BONUS_TYPES.shield.color; ctx.lineWidth = cell * 0.2;
+    ctx.shadowColor = BONUS_TYPES.shield.color; ctx.shadowBlur = cell * 1.5;
+    ctx.beginPath(); ctx.arc(-len * 0.4, 0, cell * 1.9, 0, Math.PI * 2); ctx.stroke();
+  }
+  if (p.ghost > 0) ctx.globalAlpha = 0.35 + 0.25 * Math.sin(performance.now() / 60);
+  ctx.shadowColor = p.color; ctx.shadowBlur = cell * ((wantsBoost(p) && p.boost > 0) || p.rush > 0 ? 4 : 2);
+  ctx.fillStyle = p.color;
+  ctx.beginPath();
+  ctx.moveTo(cell * 0.6, 0);
+  ctx.lineTo(cell * 0.2, -wid / 2);
+  ctx.lineTo(-len, -wid / 2);
+  ctx.lineTo(-len, wid / 2);
+  ctx.lineTo(cell * 0.2, wid / 2);
+  ctx.closePath();
+  ctx.fill();
+  ctx.shadowBlur = 0;
+  ctx.fillStyle = '#04060d';
+  ctx.fillRect(-len * 0.75, -wid * 0.22, len * 0.6, wid * 0.44);
+  ctx.fillStyle = '#ffffff';
+  ctx.beginPath(); ctx.arc(cell * 0.25, 0, cell * 0.22, 0, Math.PI * 2); ctx.fill();
+  ctx.restore();
+}
+
+function updateEffects(dt) {
+  shake *= Math.pow(0.02, dt);
+  for (const q of particles) {
+    q.x += q.vx * dt; q.y += q.vy * dt; q.vx *= 0.92; q.vy *= 0.92; q.life -= dt;
+    // hauteur (utilisée seulement en 3D) : les débris retombent et rebondissent
+    q.h += q.vh * dt; q.vh -= 40 * dt;
+    if (q.h < 0.1) { q.h = 0.1; q.vh *= -0.35; }
+  }
+  particles = particles.filter(q => q.life > 0);
+  for (const r of rings) { r.r += cell * 40 * dt; r.life -= dt; }
+  rings = rings.filter(r => r.life > 0);
+}
+
+function drawEffects() {
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  for (const q of particles) {
+    ctx.globalAlpha = Math.min(1, q.life / q.max * 1.5);
+    ctx.fillStyle = q.color;
+    ctx.fillRect(q.x - q.size / 2, q.y - q.size / 2, q.size, q.size);
+  }
+  for (const r of rings) {
+    ctx.globalAlpha = r.life / 0.6;
+    ctx.strokeStyle = r.color; ctx.lineWidth = cell * 0.4;
+    ctx.shadowColor = r.color; ctx.shadowBlur = cell * 2;
+    ctx.beginPath(); ctx.arc(r.x, r.y, r.r, 0, Math.PI * 2); ctx.stroke();
+  }
+  ctx.restore();
+}
+
+// Texte central (compte à rebours, fin de manche), commun aux deux vues
+const banner = document.getElementById('banner');
+let bannerKey = '';
+function setBanner(text, color, size) {
+  const key = text + color + size;
+  if (key === bannerKey) return;
+  bannerKey = key;
+  banner.textContent = text;
+  banner.style.setProperty('--c', color);
+  banner.style.fontSize = size + 'px';
+}
+
+// ---------- Vue 3D (Three.js) ----------
+const WALL_H = 1.6, WALL_T = 0.3, BIKE_LEN = 1.8, BIKE_SCALE = 1.5, MAX_PARTICLES = 800;
+let three = null;
+
+function init3D() {
+  if (three) return true;
+  if (typeof THREE === 'undefined') return false;
+
+  const renderer = new THREE.WebGLRenderer({ antialias: true });
+  renderer.domElement.id = 'game3d';
+  document.getElementById('stage').insertBefore(renderer.domElement, document.getElementById('splitLine'));
+
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color('#02030a');
+  scene.fog = new THREE.Fog('#02030a', 90, 200);
+  const camera = new THREE.PerspectiveCamera(42, W / H, 0.1, 500);
+
+  // Sol : on réutilise la grille dessinée pour la vue 2D
+  const floorTex = new THREE.CanvasTexture(bg);
+  floorTex.anisotropy = renderer.capabilities.getMaxAnisotropy();
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(COLS, ROWS), new THREE.MeshBasicMaterial({ map: floorTex }));
+  floor.rotation.x = -Math.PI / 2;
+  scene.add(floor);
+
+  // Bordure lumineuse de l'arène
+  const box = new THREE.BoxGeometry(1, 1, 1);
+  const borderMat = new THREE.MeshBasicMaterial({ color: '#19e6ff' });
+  for (const [x, z, sx, sz] of [[0, -ROWS / 2, COLS, 0.25], [0, ROWS / 2, COLS, 0.25], [-COLS / 2, 0, 0.25, ROWS], [COLS / 2, 0, 0.25, ROWS]]) {
+    const m = new THREE.Mesh(box, borderMat);
+    m.scale.set(sx, 0.5, sz);
+    m.position.set(x, 0.25, z);
+    scene.add(m);
+  }
+
+  // Tout ce qui change à chaque manche (murs, motos, ondes de choc)
+  const dynamic = new THREE.Group();
+  scene.add(dynamic);
+  const obstacles = new THREE.Group(); // blocs du circuit, reconstruits quand le circuit change
+  scene.add(obstacles);
+
+  // Débris d'explosion
+  const pGeo = new THREE.BufferGeometry();
+  pGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(MAX_PARTICLES * 3), 3));
+  pGeo.setAttribute('color', new THREE.BufferAttribute(new Float32Array(MAX_PARTICLES * 3), 3));
+  const points = new THREE.Points(pGeo, new THREE.PointsMaterial({
+    size: 0.45, vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false,
+  }));
+  points.frustumCulled = false;
+  scene.add(points);
+
+  // Halo néon (bloom) si les scripts de post-traitement sont chargés
+  let composer = null, renderPass = null;
+  if (THREE.EffectComposer && THREE.UnrealBloomPass) {
+    composer = new THREE.EffectComposer(renderer);
+    renderPass = new THREE.RenderPass(scene, camera);
+    composer.addPass(renderPass);
+    composer.addPass(new THREE.UnrealBloomPass(new THREE.Vector2(W, H), 0.75, 0.45, 0.3));
+  }
+
+  // Caméras de poursuite : une par joueur humain
+  const chase = [0, 1].map(() => ({ cam: new THREE.PerspectiveCamera(70, W / H, 0.1, 400), yaw: 0, init: false }));
+
+  three = {
+    renderer, scene, camera, composer, renderPass, chase, floorTex, dynamic, box, points,
+    obstacles, obsVersion: -1,
+    wheelGeo: new THREE.TorusGeometry(0.42, 0.09, 8, 24),
+    hubGeo: new THREE.CylinderGeometry(0.36, 0.36, 0.35, 20),
+    shieldGeo: new THREE.SphereGeometry(1.3, 16, 10),
+    // une forme différente par type de bonus
+    bonusGeo: {
+      turbo: new THREE.OctahedronGeometry(0.9),
+      ghost: new THREE.IcosahedronGeometry(0.85),
+      slow: new THREE.TorusGeometry(0.6, 0.22, 10, 24),
+      shield: new THREE.DodecahedronGeometry(0.8),
+    },
+    bonusMeshes: [],
+    ringGeo: new THREE.RingGeometry(0.75, 1, 64),
+    ringMeshes: [],
+  };
+  resize3D();
+  return true;
+}
+
+function resize3D() {
+  const { renderer, camera, composer, floorTex } = three;
+  const dpr = Math.min(2, window.devicePixelRatio || 1);
+  renderer.setPixelRatio(dpr);
+  renderer.setSize(W, H);
+  if (composer) { composer.setPixelRatio(dpr); composer.setSize(W, H); }
+  camera.aspect = W / H;
+  camera.updateProjectionMatrix();
+  floorTex.needsUpdate = true;
+}
+
+function reset3D() {
+  for (const child of [...three.dynamic.children]) {
+    three.dynamic.remove(child);
+    child.traverse(o => { if (o.material) o.material.dispose(); });
+  }
+  three.ringMeshes = [];
+  three.bonusMeshes = [];
+  for (const c of three.chase) c.init = false;
+}
+
+function makePlayer3D(p) {
+  const color = new THREE.Color(p.color);
+  const wallMat = new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.75 });
+  const coreMat = new THREE.MeshBasicMaterial({ color: color.clone().lerp(new THREE.Color(0xffffff), 0.5), transparent: true });
+  const bikeMat = new THREE.MeshBasicMaterial({ color, transparent: true });
+  const darkMat = new THREE.MeshBasicMaterial({ color: '#05070d' });
+
+  // La moto regarde vers +X ; l'origine est l'avant de la moto
+  const bike = new THREE.Group();
+  const body = new THREE.Mesh(three.box, bikeMat);
+  body.scale.set(2.0, 0.45, 0.55);
+  body.position.set(-0.9, 0.6, 0);
+  const cockpit = new THREE.Mesh(three.box, darkMat);
+  cockpit.scale.set(1.0, 0.2, 0.6);
+  cockpit.position.set(-1.0, 0.85, 0);
+  bike.add(body, cockpit);
+  for (const x of [0, -BIKE_LEN]) {
+    const wheel = new THREE.Mesh(three.wheelGeo, bikeMat);
+    wheel.position.set(x, 0.42, 0);
+    const hub = new THREE.Mesh(three.hubGeo, darkMat);
+    hub.position.set(x, 0.42, 0);
+    hub.rotation.x = Math.PI / 2;
+    bike.add(wheel, hub);
+  }
+  const shieldMesh = new THREE.Mesh(three.shieldGeo, new THREE.MeshBasicMaterial({
+    color: BONUS_TYPES.shield.color, wireframe: true, transparent: true, opacity: 0.6,
+  }));
+  shieldMesh.position.set(-0.9, 0.6, 0);
+  bike.add(shieldMesh);
+  bike.scale.setScalar(BIKE_SCALE);
+  three.dynamic.add(bike);
+  p.g3d = { wallMat, coreMat, bikeMat, darkMat, shieldMesh, bike, walls: [], cores: [] };
+}
+
+function syncBonuses3D() {
+  const t = performance.now() / 1000;
+  for (const b of bonuses) {
+    if (!b.mesh) {
+      const def = BONUS_TYPES[b.type];
+      const group = new THREE.Group();
+      const core = new THREE.Mesh(three.bonusGeo[b.type], new THREE.MeshBasicMaterial({ color: def.color }));
+      core.position.y = 1.4;
+      const halo = new THREE.Mesh(three.ringGeo, new THREE.MeshBasicMaterial({
+        color: def.color, transparent: true, opacity: 0.6, side: THREE.DoubleSide, depthWrite: false,
+      }));
+      halo.rotation.x = -Math.PI / 2;
+      halo.position.y = 0.1;
+      halo.scale.setScalar(1.6);
+      group.add(core, halo);
+      group.position.set(b.x + 0.5 - COLS / 2, 0, b.y + 0.5 - ROWS / 2);
+      group.scale.setScalar(1.4);
+      group.userData.core = core;
+      b.mesh = group;
+      three.dynamic.add(group);
+      three.bonusMeshes.push(group);
+    }
+    const core = b.mesh.userData.core;
+    core.rotation.y = t * 2;
+    core.rotation.x = t * 0.7;
+    core.position.y = 1.4 + Math.sin(t * 3 + b.x) * 0.3;
+    b.mesh.visible = bonusVisible(b);
+  }
+  const live = new Set(bonuses.map(b => b.mesh));
+  three.bonusMeshes = three.bonusMeshes.filter(m => {
+    if (live.has(m)) return true;
+    three.dynamic.remove(m);
+    m.traverse(o => { if (o.material) o.material.dispose(); });
+    return false;
+  });
+}
+
+// Un segment de mur entre deux points (en cases) : un bloc coloré + une arête blanche sur le dessus
+function placeWall(wall, core, a, b) {
+  const horizontal = Math.abs(b.x - a.x) >= Math.abs(b.y - a.y);
+  const len = Math.abs(b.x - a.x) + Math.abs(b.y - a.y) + WALL_T;
+  const mx = (a.x + b.x) / 2 - COLS / 2, mz = (a.y + b.y) / 2 - ROWS / 2;
+  if (horizontal) { wall.scale.set(len, WALL_H, WALL_T); core.scale.set(len, 0.12, WALL_T + 0.04); }
+  else { wall.scale.set(WALL_T, WALL_H, len); core.scale.set(WALL_T + 0.04, 0.12, len); }
+  wall.position.set(mx, WALL_H / 2, mz);
+  core.position.set(mx, WALL_H, mz);
+}
+
+function syncPlayer3D(p) {
+  if (!p.g3d) makePlayer3D(p);
+  const g = p.g3d;
+  const h = headCell(p);
+  const pts = trailPoints(p);
+  // le mur sort de l'arrière de la moto, pas de son avant
+  const lastC = pts[pts.length - 1];
+  const back = p.alive ? Math.min(BIKE_LEN * BIKE_SCALE, Math.abs(h.x - lastC.x) + Math.abs(h.y - lastC.y)) : 0;
+  pts.push({ x: h.x - DX[p.dir] * back, y: h.y - DY[p.dir] * back });
+
+  const n = pts.length - 1;
+  while (g.walls.length < n) {
+    const wall = new THREE.Mesh(three.box, g.wallMat), core = new THREE.Mesh(three.box, g.coreMat);
+    three.dynamic.add(wall, core);
+    g.walls.push(wall); g.cores.push(core);
+  }
+  for (let i = 0; i < n; i++) placeWall(g.walls[i], g.cores[i], pts[i], pts[i + 1]);
+
+  const a = p.alive ? 1 : p.fade * (0.6 + Math.random() * 0.4);
+  g.wallMat.opacity = 0.75 * a;
+  g.coreMat.opacity = a;
+  // en Legacy le mur raccourcit : les segments effacés sont masqués
+  g.walls.forEach((m, i) => { m.visible = p.fade > 0 && i < n; });
+  g.cores.forEach((m, i) => { m.visible = p.fade > 0 && i < n; });
+
+  g.bike.visible = p.alive;
+  const ghostA = p.ghost > 0 ? 0.3 + 0.25 * Math.sin(performance.now() / 60) : 1;
+  g.bikeMat.opacity = ghostA;
+  g.shieldMesh.visible = p.shield;
+  g.shieldMesh.rotation.y += 0.03;
+  g.bike.position.set(h.x - COLS / 2, 0, h.y - ROWS / 2);
+  g.bike.rotation.y = -ANGLES[p.dir];
+}
+
+function syncEffects3D() {
+  // débris
+  const pos = three.points.geometry.attributes.position, col = three.points.geometry.attributes.color;
+  const count = Math.min(MAX_PARTICLES, particles.length);
+  for (let i = 0; i < count; i++) {
+    const q = particles[i];
+    if (!q.c3) q.c3 = new THREE.Color(q.color);
+    const a = Math.min(1, q.life / q.max * 1.5);
+    pos.setXYZ(i, q.x / cell - COLS / 2, q.h, q.y / cell - ROWS / 2);
+    col.setXYZ(i, q.c3.r * a, q.c3.g * a, q.c3.b * a);
+  }
+  pos.needsUpdate = true; col.needsUpdate = true;
+  three.points.geometry.setDrawRange(0, count);
+
+  // ondes de choc au sol
+  for (const r of rings) {
+    if (r.mesh) continue;
+    r.mesh = new THREE.Mesh(three.ringGeo, new THREE.MeshBasicMaterial({
+      color: r.color, transparent: true, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false,
+    }));
+    r.mesh.rotation.x = -Math.PI / 2;
+    r.mesh.position.set(r.x / cell - COLS / 2, 0.15, r.y / cell - ROWS / 2);
+    three.dynamic.add(r.mesh);
+    three.ringMeshes.push(r.mesh);
+  }
+  for (const r of rings) {
+    const s = r.r / cell;
+    r.mesh.scale.set(s, s, s);
+    r.mesh.material.opacity = r.life / 0.6;
+  }
+  const live = new Set(rings.map(r => r.mesh));
+  three.ringMeshes = three.ringMeshes.filter(m => {
+    if (live.has(m)) return true;
+    three.dynamic.remove(m); m.material.dispose();
+    return false;
+  });
+}
+
+// Obstacles en 3D : un seul InstancedMesh pour tous les blocs (corps sombre + dessus lumineux)
+const OBS_H = 2.2;
+function syncObstacles3D() {
+  if (three.obsVersion === circuitVersion) return;
+  three.obsVersion = circuitVersion;
+  for (const m of [...three.obstacles.children]) {
+    three.obstacles.remove(m);
+    m.material.dispose();
+    if (m.dispose) m.dispose();
+  }
+  const cells = activeCircuitCells();
+  if (!cells.length) return;
+  const body = new THREE.InstancedMesh(three.box, new THREE.MeshBasicMaterial({ color: '#10283c', transparent: true, opacity: 0.92 }), cells.length);
+  const top = new THREE.InstancedMesh(three.box, new THREE.MeshBasicMaterial({ color: '#8fdcff' }), cells.length);
+  const m = new THREE.Matrix4();
+  cells.forEach((i, k) => {
+    const x = (i % COLS) + 0.5 - COLS / 2, z = ((i / COLS) | 0) + 0.5 - ROWS / 2;
+    m.makeScale(1, OBS_H, 1).setPosition(x, OBS_H / 2, z);
+    body.setMatrixAt(k, m);
+    m.makeScale(1.02, 0.12, 1.02).setPosition(x, OBS_H, z);
+    top.setMatrixAt(k, m);
+  });
+  three.obstacles.add(body, top);
+}
+
+function render3D() {
+  syncObstacles3D();
+  for (const p of players) syncPlayer3D(p);
+  syncEffects3D();
+  syncBonuses3D();
+
+  const { renderer, scene } = three;
+  const k = shake / cell * 0.35;
+  // un joueur éliminé passe en spectateur : sa caméra suit une moto encore en course
+  const targets = view === 'chase'
+    ? localHumans().map(p => p.alive ? p : (players.find(o => o.alive) || p))
+    : [];
+  splitLine.style.display = targets.length === 2 ? 'block' : 'none';
+
+  // Vue poursuite à deux : écran partagé gauche / droite (sans halo, le bloom ne gère pas le découpage)
+  if (targets.length === 2) {
+    renderer.setScissorTest(true);
+    targets.forEach((p, i) => {
+      const c = three.chase[i];
+      renderer.setViewport(i * W / 2, 0, W / 2, H);
+      renderer.setScissor(i * W / 2, 0, W / 2, H);
+      updateChaseCam(c, p, (W / 2) / H, k);
+      renderer.render(scene, c.cam);
+    });
+    renderer.setScissorTest(false);
+    renderer.setViewport(0, 0, W, H);
+    placeBubbles3D(null); // en écran partagé, les messages restent dans le fil en haut
+    return;
+  }
+
+  let cam;
+  if (targets.length === 1) {
+    cam = three.chase[0].cam;
+    updateChaseCam(three.chase[0], targets[0], W / H, k);
+  } else {
+    // caméra inclinée façon film, avec tremblement au crash
+    cam = three.camera;
+    cam.position.set((Math.random() - 0.5) * k, 80 + (Math.random() - 0.5) * k, 74);
+    cam.lookAt(0, 0, 6);
+  }
+
+  if (three.composer) { three.renderPass.camera = cam; three.composer.render(); }
+  else renderer.render(scene, cam);
+  placeBubbles3D(cam);
+}
+
+// Caméra derrière la moto ; elle pivote en douceur dans les virages
+const CHASE_DIST = 8, CHASE_HEIGHT = 4, CHASE_LOOK = 14;
+function updateChaseCam(c, p, aspect, k) {
+  const h = headCell(p);
+  const hx = h.x - COLS / 2, hz = h.y - ROWS / 2;
+  const target = -ANGLES[p.dir];
+  if (!c.init) { c.yaw = target; c.init = true; }
+  const diff = Math.atan2(Math.sin(target - c.yaw), Math.cos(target - c.yaw));
+  c.yaw += diff * (1 - Math.exp(-frameDt * 7));
+  const fx = Math.cos(c.yaw), fz = -Math.sin(c.yaw);
+  c.cam.position.set(
+    hx - fx * CHASE_DIST + (Math.random() - 0.5) * k,
+    CHASE_HEIGHT + (Math.random() - 0.5) * k,
+    hz - fz * CHASE_DIST);
+  c.cam.lookAt(hx + fx * CHASE_LOOK, 0.5, hz + fz * CHASE_LOOK);
+  if (c.cam.aspect !== aspect) { c.cam.aspect = aspect; c.cam.updateProjectionMatrix(); }
+}
+
+const VIEWS = ['2d', '3d', 'chase'];
+const VIEW_TAGS = {
+  '2d': 'VUE 2D',
+  '3d': 'VUE 3D',
+  chase: 'POURSUITE - GAUCHE / DROITE POUR TOURNER',
+};
+const splitLine = document.getElementById('splitLine');
+
+function applyView() {
+  if (view !== '2d' && !init3D()) view = '2d';
+  const on3d = view !== '2d';
+  canvas.style.visibility = on3d ? 'hidden' : 'visible';
+  if (three) three.renderer.domElement.style.display = on3d ? 'block' : 'none';
+  if (!on3d) splitLine.style.display = 'none';
+  document.querySelectorAll('[data-view]').forEach(b => b.classList.toggle('sel', b.dataset.view === view));
+  document.getElementById('viewTag').textContent = VIEW_TAGS[view] + ' - V POUR CHANGER';
+}
+
+function setView(v) {
+  view = v;
+  try { localStorage.setItem('tron-view', v); } catch (e) {}
+  applyView();
+}
+
+// ---------- HUD ----------
+const hud = document.getElementById('hud');
+function hudLabel(kind, i) {
+  if (kind === 'ai') return ' - IA';
+  if (net) {
+    // en ligne : le pseudo du joueur, avec "(VOUS)" pour ceux de cet écran
+    const name = (net.names && net.names[i]) || (kind === 'net' ? 'EN LIGNE' : 'VOUS');
+    return ' - ' + name + (kind === 'net' ? '' : ' (VOUS)');
+  }
+  return kind === 'h1' ? ' - J1' : ' - J2';
+}
+function buildHud() {
+  hud.innerHTML = MODES[mode].map((kind, i) => `
+    <div class="rider" style="--c:${RIDERS[i].color}">
+      <span>${RIDERS[i].name}${escapeHtml(hudLabel(kind, i))}</span>
+      ${tourney ? '<span class="pts-hud">0 PTS</span>' : `<div class="pips">${'<span class="pip"></span>'.repeat(WIN_SCORE)}</div>`}
+      ${kind === 'ai' ? '' : '<div class="boost"><i></i></div>'}
+      <span class="fx"></span>
+    </div>`).join('');
+}
+function updateHud() {
+  const els = hud.querySelectorAll('.rider');
+  players.forEach((p, i) => {
+    els[i].classList.toggle('out', !p.alive);
+    els[i].querySelectorAll('.pip').forEach((pip, k) => pip.classList.toggle('on', k < scores[i]));
+    const pts = els[i].querySelector('.pts-hud');
+    if (pts && tourney) pts.textContent = tourney.riders[i].points + ' PTS';
+  });
+}
+function updateBoostBars() {
+  const els = hud.querySelectorAll('.rider');
+  players.forEach((p, i) => {
+    const bar = els[i] && els[i].querySelector('.boost i');
+    if (bar) bar.style.width = (p.boost / BOOST_MAX * 100) + '%';
+    // effets de bonus actifs
+    const fx = els[i] && els[i].querySelector('.fx');
+    if (!fx) return;
+    const tags = [];
+    if (p.alive) {
+      if (p.shield) tags.push('BOUCLIER');
+      if (p.ghost > 0) tags.push('FANTOME');
+      if (p.rush > 0) tags.push('TURBO');
+      if (p.slow > 0) tags.push('RALENTI');
+    }
+    const text = tags.join(' + ');
+    if (fx.textContent !== text) fx.textContent = text;
+  });
+}
+
+// ---------- Son ----------
+let audio = null, muted = false;
+function initAudio() {
+  if (!audio) { try { audio = new AudioContext(); } catch (e) { audio = null; } }
+}
+function beep(freq, dur) {
+  if (!audio || muted) return;
+  const o = audio.createOscillator(), g = audio.createGain();
+  o.type = 'square'; o.frequency.value = freq;
+  g.gain.setValueAtTime(0.08, audio.currentTime);
+  g.gain.exponentialRampToValueAtTime(0.0001, audio.currentTime + dur);
+  o.connect(g).connect(audio.destination);
+  o.start(); o.stop(audio.currentTime + dur);
+}
+function pickupSound() {
+  if (!audio || muted) return;
+  [660, 880, 1320].forEach((freq, i) => {
+    const t = audio.currentTime + i * 0.06;
+    const o = audio.createOscillator(), g = audio.createGain();
+    o.type = 'square'; o.frequency.value = freq;
+    g.gain.setValueAtTime(0.06, t);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.1);
+    o.connect(g).connect(audio.destination);
+    o.start(t); o.stop(t + 0.12);
+  });
+}
+function crashSound() {
+  if (!audio || muted) return;
+  const len = audio.sampleRate * 0.5;
+  const buf = audio.createBuffer(1, len, audio.sampleRate);
+  const data = buf.getChannelData(0);
+  for (let i = 0; i < len; i++) data[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 2);
+  const src = audio.createBufferSource(), g = audio.createGain(), f = audio.createBiquadFilter();
+  f.type = 'lowpass'; f.frequency.value = 1200;
+  g.gain.value = 0.35;
+  src.buffer = buf;
+  src.connect(f).connect(g).connect(audio.destination);
+  src.start();
+}
+
+// ---------- Moteurs des motos (synthétisés en direct) ----------
+let engineBus = null, enginesOn = true;
+try { enginesOn = localStorage.getItem('tron-engines') !== 'off'; } catch (e) {}
+
+function ensureEngineBus() {
+  if (engineBus || !audio) return;
+  engineBus = audio.createGain();
+  engineBus.gain.value = 0;
+  const comp = audio.createDynamicsCompressor();
+  engineBus.connect(comp).connect(audio.destination);
+}
+
+// Un moteur = deux oscillateurs (dent de scie + carré à l'octave) avec un léger vibrato, passés dans un filtre
+function makeEngine(p) {
+  const o1 = audio.createOscillator(), o2 = audio.createOscillator();
+  o1.type = 'sawtooth'; o2.type = 'square';
+  o1.frequency.value = 60; o2.frequency.value = 120;
+  const lfo = audio.createOscillator(), lfoGain = audio.createGain();
+  lfo.frequency.value = 7 + p.id * 0.7; // chaque moto a son propre grain
+  lfoGain.gain.value = 3;
+  lfo.connect(lfoGain);
+  lfoGain.connect(o1.frequency);
+  lfoGain.connect(o2.frequency);
+  const mix2 = audio.createGain();
+  mix2.gain.value = 0.35;
+  const filter = audio.createBiquadFilter();
+  filter.type = 'lowpass'; filter.Q.value = 4; filter.frequency.value = 600;
+  const gain = audio.createGain();
+  gain.gain.value = 0;
+  const pan = audio.createStereoPanner();
+  o1.connect(filter);
+  o2.connect(mix2).connect(filter);
+  filter.connect(gain).connect(pan).connect(engineBus);
+  o1.start(); o2.start(); lfo.start();
+  p.engine = { o1, o2, lfo, filter, gain, pan, prevDist: null };
+}
+
+// Arrêt du moteur ; au crash, le régime chute avant de s'éteindre
+function stopEngine(p, crash) {
+  if (!p.engine || !audio) return;
+  const e = p.engine, t = audio.currentTime;
+  if (crash) {
+    e.o1.frequency.setTargetAtTime(18, t, 0.12);
+    e.o2.frequency.setTargetAtTime(36, t, 0.12);
+    e.gain.gain.setTargetAtTime(0, t + 0.15, 0.15);
+  } else e.gain.gain.setTargetAtTime(0, t, 0.03);
+  for (const o of [e.o1, e.o2, e.lfo]) o.stop(t + (crash ? 0.9 : 0.2));
+  p.engine = null;
+}
+
+function updateEngines() {
+  if (!audio) return;
+  ensureEngineBus();
+  const t = audio.currentTime;
+  const running = state === 'play' || state === 'countdown';
+  engineBus.gain.setTargetAtTime(running && enginesOn && !muted ? 1 : 0, t, 0.08);
+  if (!running) return;
+
+  // on "écoute" depuis le premier joueur humain en course (sinon depuis une moto encore en vie)
+  const listener = localHumans().find(p => p.alive) || players.find(p => p.alive);
+  const base = BASE_SPEED + Math.min(MAX_EXTRA, roundTime * SPEED_RAMP);
+  for (const p of players) {
+    if (!p.alive) continue;
+    if (!p.engine) makeEngine(p);
+    const e = p.engine;
+
+    const boosting = state === 'play' && (p.rush > 0 || (wantsBoost(p) && p.boost > 0));
+    let speed = base * (state === 'countdown' ? 0.55 : 1); // ralenti pendant le compte à rebours
+    if (boosting) speed *= BOOST_MULT;
+    if (p.slow > 0) speed *= SLOW_MULT;
+
+    const h = headCell(p);
+    let vol = 0.11, pan = 0, doppler = 1;
+    if (listener && p !== listener) {
+      const lh = headCell(listener);
+      const dx = h.x - lh.x, dy = h.y - lh.y, dist = Math.hypot(dx, dy);
+      vol = 0.09 * Math.max(0.08, 1 - dist / 70);
+      // effet Doppler : plus aigu quand la moto se rapproche, plus grave quand elle s'éloigne
+      if (e.prevDist !== null && frameDt > 0) {
+        const approach = (e.prevDist - dist) / frameDt;
+        doppler = Math.min(1.15, Math.max(0.87, 1 + approach / 250));
+      }
+      e.prevDist = dist;
+      if (view === 'chase') {
+        const r = (listener.dir + 1) % 4; // vecteur "à droite" de la moto qu'on suit
+        pan = (dx * DX[r] + dy * DY[r]) / 30;
+      }
+    }
+    if (view !== 'chase') pan = (h.x - COLS / 2) / (COLS / 2) * 0.7;
+    if (p.ghost > 0) vol *= 0.6;
+
+    const f = (36 + speed * 2.4) * doppler;
+    e.o1.frequency.setTargetAtTime(f, t, 0.06);
+    e.o2.frequency.setTargetAtTime(f * 2.005, t, 0.06);
+    e.filter.frequency.setTargetAtTime(350 + speed * 35 + (boosting ? 1100 : 0), t, 0.08);
+    e.gain.gain.setTargetAtTime(vol, t, 0.05);
+    e.pan.pan.setTargetAtTime(Math.max(-1, Math.min(1, pan)), t, 0.05);
+  }
+}
+
+// ---------- Musique synthwave (synthétisée en direct, aucun fichier audio) ----------
+const BPM = 100, STEP = 60 / BPM / 4, BAR = STEP * 16;
+const CHORDS = [
+  [57, 60, 64], // La mineur
+  [53, 57, 60], // Fa majeur
+  [55, 60, 64], // Do majeur (renversé)
+  [55, 59, 62], // Sol majeur
+];
+const BASS_ROOTS = [33, 29, 36, 31];                  // La, Fa, Do, Sol graves
+const ARP = [0, 1, 2, 3, 2, 1, 2, 3, 0, 1, 2, 3, 4, 3, 2, 1]; // 3 et 4 = notes de l'accord une octave au-dessus
+const LOOP_STEPS = 16 * 8;                            // 8 mesures : 4 sans mélodie, 4 avec
+
+let music = null, musicOn = true;
+try { musicOn = localStorage.getItem('tron-music') !== 'off'; } catch (e) {}
+
+const mtof = m => 440 * Math.pow(2, (m - 69) / 12);
+
+function startMusic() {
+  if (!audio || music) return;
+
+  // sortie : volume -> filtre (étouffé dans les menus) -> compresseur
+  const out = audio.createGain();
+  const filter = audio.createBiquadFilter();
+  filter.type = 'lowpass';
+  filter.frequency.value = 800;
+  const comp = audio.createDynamicsCompressor();
+  out.connect(filter).connect(comp).connect(audio.destination);
+
+  // bus "pompé" par la grosse caisse (effet sidechain typique du genre)
+  const duck = audio.createGain();
+  duck.connect(out);
+
+  const reverb = audio.createConvolver();
+  reverb.buffer = makeImpulse(2.8);
+  reverb.connect(out);
+
+  // écho en croches pointées pour la mélodie
+  const delay = audio.createDelay(1);
+  delay.delayTime.value = STEP * 3;
+  const feedback = audio.createGain();
+  feedback.gain.value = 0.35;
+  const delayTone = audio.createBiquadFilter();
+  delayTone.type = 'lowpass';
+  delayTone.frequency.value = 2500;
+  delay.connect(delayTone).connect(feedback).connect(delay);
+  delayTone.connect(duck);
+
+  const noise = audio.createBuffer(1, audio.sampleRate, audio.sampleRate);
+  const nd = noise.getChannelData(0);
+  for (let i = 0; i < nd.length; i++) nd[i] = Math.random() * 2 - 1;
+
+  music = { out, filter, duck, reverb, delay, noise, step: 0, next: audio.currentTime + 0.1, mood: null };
+  updateMusicVolume();
+  setInterval(scheduleMusic, 25);
+}
+
+function makeImpulse(seconds) {
+  const len = audio.sampleRate * seconds;
+  const buf = audio.createBuffer(2, len, audio.sampleRate);
+  for (let c = 0; c < 2; c++) {
+    const d = buf.getChannelData(c);
+    for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 3);
+  }
+  return buf;
+}
+
+function updateMusicVolume() {
+  if (!music) return;
+  music.out.gain.setTargetAtTime(musicOn && !muted ? 0.55 : 0, audio.currentTime, 0.1);
+}
+
+// Programme les notes un peu en avance pour un tempo parfaitement régulier
+function scheduleMusic() {
+  const now = audio.currentTime;
+  const mood = isMenuState() ? 'muffled' : 'open';
+  if (mood !== music.mood) {
+    music.mood = mood;
+    music.filter.frequency.setTargetAtTime(mood === 'open' ? 18000 : 800, now, 0.4);
+  }
+  if (music.next < now) music.next = now + 0.05;
+  while (music.next < now + 0.12) {
+    playStep(music.step, music.next);
+    music.next += STEP;
+    music.step = (music.step + 1) % LOOP_STEPS;
+  }
+}
+
+function playStep(s, t) {
+  const bar = Math.floor(s / 16), i = s % 16, chord = CHORDS[bar % 4], root = BASS_ROOTS[bar % 4];
+  const intense = !isMenuState() || state === 'pause';
+
+  if (i === 0) pad(t, chord, BAR);
+  if (intense || i % 2 === 0) bass(t, root + (i % 4 === 2 ? 12 : 0), STEP * 0.9);
+  if (!intense) return;
+
+  if (i % 4 === 0) kick(t);
+  if (i === 4 || i === 12) snare(t);
+  hat(t, i % 4 === 2 ? 0.1 : 0.035);
+  if (bar >= 4) {
+    const k = ARP[i];
+    lead(t, (k < 3 ? chord[k] : chord[k - 3] + 12) + 12);
+  }
+}
+
+// envoie un son vers le bus principal, avec une part de réverbération
+function route(node, wet) {
+  node.connect(music.duck);
+  if (wet > 0) {
+    const g = audio.createGain();
+    g.gain.value = wet;
+    node.connect(g).connect(music.reverb);
+  }
+}
+
+function kick(t) {
+  const o = audio.createOscillator(), g = audio.createGain();
+  o.frequency.setValueAtTime(140, t);
+  o.frequency.exponentialRampToValueAtTime(42, t + 0.12);
+  g.gain.setValueAtTime(0.9, t);
+  g.gain.exponentialRampToValueAtTime(0.001, t + 0.4);
+  o.connect(g).connect(music.out);
+  o.start(t); o.stop(t + 0.42);
+  // le reste de la musique s'efface brièvement sous la grosse caisse
+  const d = music.duck.gain;
+  d.cancelScheduledValues(t);
+  d.setValueAtTime(0.4, t);
+  d.linearRampToValueAtTime(1, t + 0.22);
+}
+
+function noiseHit(t, type, freq, vol, decay, wet) {
+  const src = audio.createBufferSource(), f = audio.createBiquadFilter(), g = audio.createGain();
+  src.buffer = music.noise;
+  f.type = type; f.frequency.value = freq;
+  g.gain.setValueAtTime(vol, t);
+  g.gain.exponentialRampToValueAtTime(0.001, t + decay);
+  src.connect(f).connect(g);
+  route(g, wet);
+  src.start(t); src.stop(t + decay + 0.02);
+}
+
+function snare(t) {
+  noiseHit(t, 'bandpass', 1800, 0.35, 0.2, 0.6);
+  const o = audio.createOscillator(), g = audio.createGain();
+  o.type = 'triangle'; o.frequency.value = 190;
+  g.gain.setValueAtTime(0.2, t);
+  g.gain.exponentialRampToValueAtTime(0.001, t + 0.08);
+  o.connect(g);
+  route(g, 0.3);
+  o.start(t); o.stop(t + 0.1);
+}
+
+function hat(t, vol) {
+  noiseHit(t, 'highpass', 8000, vol, 0.035, 0);
+}
+
+function bass(t, midi, dur) {
+  const o = audio.createOscillator(), f = audio.createBiquadFilter(), g = audio.createGain();
+  o.type = 'sawtooth'; o.frequency.value = mtof(midi);
+  f.type = 'lowpass'; f.Q.value = 6;
+  f.frequency.setValueAtTime(1600, t);
+  f.frequency.exponentialRampToValueAtTime(200, t + dur);
+  g.gain.setValueAtTime(0.22, t);
+  g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+  o.connect(f).connect(g);
+  route(g, 0);
+  o.start(t); o.stop(t + dur + 0.02);
+}
+
+function pad(t, notes, dur) {
+  const f = audio.createBiquadFilter(), g = audio.createGain();
+  f.type = 'lowpass'; f.frequency.value = 1200;
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.linearRampToValueAtTime(1, t + 0.5);
+  g.gain.setValueAtTime(1, t + dur - 0.3);
+  g.gain.linearRampToValueAtTime(0.0001, t + dur + 0.5);
+  f.connect(g);
+  route(g, 0.6);
+  for (const n of notes) {
+    for (const detune of [-8, 8]) {
+      const o = audio.createOscillator(), v = audio.createGain();
+      o.type = 'sawtooth'; o.frequency.value = mtof(n); o.detune.value = detune;
+      v.gain.value = 0.035;
+      o.connect(v).connect(f);
+      o.start(t); o.stop(t + dur + 0.6);
+    }
+  }
+}
+
+function lead(t, midi) {
+  const o = audio.createOscillator(), f = audio.createBiquadFilter(), g = audio.createGain();
+  o.type = 'square'; o.frequency.value = mtof(midi);
+  f.type = 'lowpass'; f.frequency.value = 2800;
+  g.gain.setValueAtTime(0.06, t);
+  g.gain.exponentialRampToValueAtTime(0.001, t + 0.22);
+  o.connect(f).connect(g);
+  route(g, 0.2);
+  g.connect(music.delay);
+  o.start(t); o.stop(t + 0.25);
+}
+
+// Les navigateurs n'autorisent le son qu'après une action du joueur
+function unlockAudio() {
+  initAudio();
+  if (!audio) return;
+  if (audio.state === 'suspended') audio.resume();
+  startMusic();
+}
+window.addEventListener('pointerdown', unlockAudio);
+window.addEventListener('keydown', unlockAudio);
+document.addEventListener('visibilitychange', () => {
+  if (!audio) return;
+  if (document.hidden) audio.suspend(); else audio.resume();
+});
+
+// ---------- Entrées ----------
+const GAME_KEYS = new Set(['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space']);
+window.addEventListener('keydown', e => {
+  if (e.target && e.target.tagName === 'INPUT') return; // saisie du nom d'un circuit
+  if (state === 'editor') { if (e.code === 'Escape') closeEditor(); return; }
+  if (GAME_KEYS.has(e.code) && state !== 'menu' && state !== 'over') e.preventDefault();
+  if (e.code === 'KeyM') { muted = !muted; updateMusicVolume(); }
+  if (e.code === 'KeyN') {
+    musicOn = !musicOn;
+    try { localStorage.setItem('tron-music', musicOn ? 'on' : 'off'); } catch (err) {}
+    updateMusicVolume();
+  }
+  if (e.code === 'KeyV' && !e.repeat) nextView();
+  if (e.code === 'KeyC' && !e.repeat) minimapOn = !minimapOn;
+  if (e.code === 'KeyE' && !e.repeat) {
+    enginesOn = !enginesOn;
+    try { localStorage.setItem('tron-engines', enginesOn ? 'on' : 'off'); } catch (err) {}
+  }
+  if ((e.code === 'KeyP' || e.code === 'Escape') && (state === 'play' || state === 'countdown')) return pause();
+  if ((e.code === 'KeyP' || e.code === 'Escape') && state === 'pause') return resume();
+
+  // messages rapides : aussi après un crash et entre les manches (pour dire GG)
+  if (!e.repeat) {
+    const soloQ = localHumans().length === 1;
+    for (const p of localHumans()) {
+      const q = p.kind === 'h1' ? (soloQ ? { ...QUICK_KEYS_P1, ...QUICK_KEYS_P2 } : QUICK_KEYS_P1) : QUICK_KEYS_P2;
+      if (e.code in q) requestQuick(p, q[e.code]);
+    }
+  }
+  if (state !== 'play' && state !== 'countdown') return;
+
+  const solo = localHumans().length === 1;
+  for (const p of localHumans()) {
+    const keys = p.kind === 'h1' ? (solo ? { ...KEYS_P1, ...KEYS_P2 } : KEYS_P1) : KEYS_P2;
+    const boosts = p.kind === 'h1' ? (solo ? [...BOOST_P1, ...BOOST_P2] : BOOST_P1) : BOOST_P2;
+    if (e.code in keys && p.alive) steer(p, keys[e.code]);
+    if (boosts.includes(e.code)) setKeyBoost(p, true);
+  }
+});
+
+function wantsBoost(p) { return p.boosting || p.padBoost; }
+
+// Direction demandée (clavier ou manette) : absolue, sauf en poursuite où gauche / droite tournent par rapport à la moto
+function steer(p, d) {
+  if (view === 'chase') {
+    if (d === 1 || d === 3) turnRelative(p, d === 1 ? 1 : 3);
+    return;
+  }
+  if (isGuest()) return netSend({ t: 'dir', d, who: localWho(p) }); // en ligne, l'hôte décide
+  queueDir(p, d);
+}
+
+function turnRelative(p, side) {
+  if (isGuest()) return netSend({ t: 'turn', side, who: localWho(p) });
+  const last = p.queue.length ? p.queue[p.queue.length - 1] : p.dir;
+  queueDir(p, (last + side) % 4);
+}
+
+// turbo clavier / manette ; un invité envoie seulement les changements à l'hôte
+function setKeyBoost(p, on) {
+  if (isGuest()) { net.keyBoost[localWho(p)] = on; return syncGuestBoost(localWho(p)); }
+  p.boosting = on;
+}
+function setPadBoost(p, on) {
+  if (isGuest()) { net.padBoost[localWho(p)] = on; return syncGuestBoost(localWho(p)); }
+  p.padBoost = on;
+}
+
+function nextView() { setView(VIEWS[(VIEWS.indexOf(view) + 1) % VIEWS.length]); }
+window.addEventListener('keyup', e => {
+  const solo = localHumans().length === 1;
+  for (const p of localHumans()) {
+    const boosts = p.kind === 'h1' ? (solo ? [...BOOST_P1, ...BOOST_P2] : BOOST_P1) : BOOST_P2;
+    if (boosts.includes(e.code)) setKeyBoost(p, false);
+  }
+});
+
+// ---------- Ecrans ----------
+const screens = { menu: 'menu', pause: 'pause', over: 'over', standings: 'standings', final: 'final', online: 'online', friends: 'friends' };
+// écrans où le jeu est arrêté (musique étouffée, navigation à la manette)
+function isMenuState() { return ['menu', 'pause', 'over', 'standings', 'final', 'editor', 'online'].includes(state); }
+function show(id) {
+  for (const s of Object.values(screens)) document.getElementById(s).classList.toggle('hidden', s !== id);
+}
+function pause() {
+  if (net) return; // pas de pause en ligne : la partie continue pour les autres
+  pausedFrom = state; state = 'pause'; show('pause');
+}
+function resume() { state = pausedFrom; show(null); }
+function toMenu() {
+  netLeave(); // quitter une partie en ligne coupe la connexion
+  for (const p of players) stopEngine(p);
+  endTournament();
+  players = []; hud.innerHTML = '';
+  // après un essai depuis l'éditeur, on y retourne
+  if (testCircuit && editorKeep) {
+    testCircuit = null;
+    editor = editorKeep; editorKeep = null;
+    refreshCircuit();
+    return reopenEditor();
+  }
+  state = 'menu'; show('menu');
+}
+
+document.querySelectorAll('[data-mode]').forEach(b => b.addEventListener('click', () => { initAudio(); startGame(b.dataset.mode); }));
+document.querySelectorAll('[data-diff]').forEach(b => b.addEventListener('click', () => {
+  difficulty = b.dataset.diff;
+  document.querySelectorAll('[data-diff]').forEach(x => x.classList.toggle('sel', x === b));
+}));
+document.querySelectorAll('[data-view]').forEach(b => b.addEventListener('click', () => setView(b.dataset.view)));
+document.querySelectorAll('[data-tourney]').forEach(b => b.addEventListener('click', () => { initAudio(); startTournament(b.dataset.tourney); }));
+document.getElementById('stContinue').addEventListener('click', nextStage);
+document.getElementById('stQuit').addEventListener('click', toMenu);
+document.getElementById('tAgain').addEventListener('click', () => {
+  if (net) hostStartMatch(true); else startTournament(lastTourneyMode);
+});
+document.getElementById('tBack').addEventListener('click', toMenu);
+document.querySelectorAll('[data-legacy]').forEach(b => b.addEventListener('click', () => {
+  legacy = b.dataset.legacy === 'on';
+  document.querySelectorAll('[data-legacy]').forEach(x => x.classList.toggle('sel', x === b));
+}));
+document.querySelectorAll('[data-bonus]').forEach(b => b.addEventListener('click', () => {
+  bonusesOn = b.dataset.bonus === 'on';
+  document.querySelectorAll('[data-bonus]').forEach(x => x.classList.toggle('sel', x === b));
+}));
+document.getElementById('resume').addEventListener('click', resume);
+document.getElementById('quit').addEventListener('click', toMenu);
+document.getElementById('again').addEventListener('click', () => { if (net) hostStartMatch(); else startGame(mode); });
+document.getElementById('back').addEventListener('click', toMenu);
+window.addEventListener('blur', () => { if (state === 'play' || state === 'countdown') pause(); });
+window.addEventListener('resize', resize);
+
+// ---------- Manette (Gamepad API, disposition standard Xbox / PlayStation) ----------
+// Boutons : 0 A/Croix, 1 B/Rond, 3 Y/Triangle, 4 LB, 5 RB, 7 RT, 8 Select/View, 9 Start/Menu, 12-15 croix directionnelle
+const PAD_DIRS = { 12: 0, 15: 1, 13: 2, 14: 3 };
+const padPrev = {};
+
+function connectedPads() {
+  return [...(navigator.getGamepads ? navigator.getGamepads() : [])].filter(Boolean);
+}
+
+// La 1re manette pilote J1, la 2e J2
+function pollGamepads() {
+  connectedPads().forEach((gp, n) => {
+    const prev = padPrev[gp.index] || { buttons: [], stick: -1 };
+    const down = i => !!(gp.buttons[i] && gp.buttons[i].pressed);
+    const pressed = i => down(i) && !prev.buttons[i];
+
+    // stick gauche : direction dominante, prise en compte au moment où elle change
+    const ax = gp.axes[0] || 0, ay = gp.axes[1] || 0;
+    let stick = -1;
+    if (Math.max(Math.abs(ax), Math.abs(ay)) > 0.6) {
+      stick = Math.abs(ax) > Math.abs(ay) ? (ax > 0 ? 1 : 3) : (ay > 0 ? 2 : 0);
+    }
+    const dirs = [];
+    for (const b in PAD_DIRS) if (pressed(+b)) dirs.push(PAD_DIRS[b]);
+    if (stick !== -1 && stick !== prev.stick) dirs.push(stick);
+
+    // stick droit : messages rapides (haut, droite, bas, gauche)
+    const rx = gp.axes[2] || 0, ry = gp.axes[3] || 0;
+    let rstick = -1;
+    if (Math.max(Math.abs(rx), Math.abs(ry)) > 0.7) {
+      rstick = Math.abs(rx) > Math.abs(ry) ? (rx > 0 ? 1 : 3) : (ry > 0 ? 2 : 0);
+    }
+    const quick = rstick !== -1 && rstick !== prev.rstick ? rstick : -1;
+
+    handlePad(n, gp, dirs, pressed, down, quick);
+    padPrev[gp.index] = { buttons: gp.buttons.map(b => b.pressed), stick, rstick };
+  });
+}
+
+function handlePad(n, gp, dirs, pressed, down, quick = -1) {
+  if (quick >= 0 && localHumans()[n]) requestQuick(localHumans()[n], quick);
+  if (pressed(9)) {
+    if (state === 'play' || state === 'countdown') return pause();
+    if (state === 'pause') return resume();
+  }
+  if (pressed(8) || pressed(3)) nextView();
+
+  // Dans les menus : la croix / le stick déplace la sélection, A valide, B reprend la partie
+  if (isMenuState()) {
+    for (const d of dirs) moveFocus(d);
+    if (pressed(0)) {
+      const btn = document.querySelector('button.padfocus');
+      if (btn && !btn.closest('.hidden')) btn.click(); else moveFocus(-1);
+    }
+    if (pressed(1) && state === 'pause') resume();
+    return;
+  }
+  if (state !== 'play' && state !== 'countdown') return;
+
+  const p = localHumans()[n];
+  if (!p) return;
+  if (p.alive) {
+    for (const d of dirs) steer(p, d);
+    if (pressed(4)) turnRelative(p, 3); // LB : tourner à gauche
+    if (pressed(5)) turnRelative(p, 1); // RB : tourner à droite
+  }
+  setPadBoost(p, down(0) || !!(gp.buttons[7] && gp.buttons[7].value > 0.3));
+}
+
+// Navigation au pad dans les écrans : va vers le bouton le plus proche dans la direction demandée
+function moveFocus(d) {
+  const overlay = [...document.querySelectorAll('.overlay')].find(o => !o.classList.contains('hidden'));
+  if (!overlay) return;
+  const btns = [...overlay.querySelectorAll('button')];
+  const cur = btns.find(b => b.classList.contains('padfocus'));
+  let target = null;
+  if (!cur || d < 0) target = btns[0];
+  else {
+    const r = cur.getBoundingClientRect(), cx = r.x + r.width / 2, cy = r.y + r.height / 2;
+    let best = Infinity;
+    for (const b of btns) {
+      if (b === cur) continue;
+      const q = b.getBoundingClientRect();
+      const dx = q.x + q.width / 2 - cx, dy = q.y + q.height / 2 - cy;
+      const along = d === 0 ? -dy : d === 2 ? dy : d === 1 ? dx : -dx;
+      const across = d === 0 || d === 2 ? Math.abs(dx) : Math.abs(dy);
+      if (along <= 1) continue;
+      const score = along + across * 2;
+      if (score < best) { best = score; target = b; }
+    }
+  }
+  if (!target) return;
+  document.querySelectorAll('button.padfocus').forEach(b => b.classList.remove('padfocus'));
+  target.classList.add('padfocus');
+}
+
+function rumble(p, duration, strength) {
+  const n = localHumans().indexOf(p);
+  const gp = connectedPads()[n];
+  const act = gp && gp.vibrationActuator;
+  if (!act || !act.playEffect) return;
+  act.playEffect('dual-rumble', { duration, strongMagnitude: strength, weakMagnitude: strength * 0.6 }).catch(() => {});
+}
+
+function updatePadStatus() {
+  const n = connectedPads().length;
+  document.getElementById('padStatus').textContent = n
+    ? `${n} MANETTE${n > 1 ? 'S' : ''} CONNECTEE${n > 1 ? 'S' : ''}`
+    : 'MANETTE : branche-la puis appuie sur un bouton';
+}
+window.addEventListener('gamepadconnected', updatePadStatus);
+window.addEventListener('gamepaddisconnected', updatePadStatus);
+document.addEventListener('mousemove', () => document.querySelectorAll('button.padfocus').forEach(b => b.classList.remove('padfocus')));
+
+// ---------- Circuits et obstacles ----------
+const OBSTACLE = 10; // valeur des cases d'obstacle dans la grille (les motos utilisent 1 à 4)
+
+// Zones de départ protégées : la case de départ, les 10 premières cases devant et les côtés
+const PROTECTED = new Set();
+for (const s of SPAWNS) {
+  for (let k = -2; k <= 10; k++) {
+    for (let side = -1; side <= 1; side++) {
+      const x = s.x + DX[s.dir] * k + DX[(s.dir + 1) % 4] * side;
+      const y = s.y + DY[s.dir] * k + DY[(s.dir + 1) % 4] * side;
+      if (x >= 0 && y >= 0 && x < COLS && y < ROWS) PROTECTED.add(y * COLS + x);
+    }
+  }
+}
+
+function rectCells(x, y, w, h) {
+  const out = [];
+  for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) out.push((y + j) * COLS + x + i);
+  return out;
+}
+function cleanCells(list) {
+  return [...new Set(list)].filter(i => i >= 0 && i < COLS * ROWS && !PROTECTED.has(i)).sort((a, b) => a - b);
+}
+
+const PRESETS = [
+  { name: 'ARENE VIDE', preset: true, cells: [] },
+  { name: 'PILIERS', preset: true, cells: cleanCells(
+    [20, 35, 50, 65, 80].flatMap(x => [14, 32, 50].flatMap(y => rectCells(x - 1, y - 1, 3, 3)))) },
+  { name: 'CROIX', preset: true, cells: cleanCells([
+    ...rectCells(28, 31, 18, 2), ...rectCells(54, 31, 18, 2),
+    ...rectCells(49, 10, 2, 17), ...rectCells(49, 37, 2, 17),
+  ]) },
+  { name: 'COULOIRS', preset: true, cells: cleanCells([
+    ...rectCells(25, 0, 2, 22), ...rectCells(25, 42, 2, 22),
+    ...rectCells(73, 0, 2, 22), ...rectCells(73, 42, 2, 22),
+    ...rectCells(36, 16, 28, 2), ...rectCells(36, 46, 28, 2),
+  ]) },
+];
+
+// comme pour les records : copie en mémoire si le navigateur bloque le stockage
+function loadCustomCircuits() {
+  try {
+    const saved = JSON.parse(localStorage.getItem('tron-circuits'));
+    if (saved) return saved;
+  } catch (e) {}
+  return memCircuits.slice();
+}
+let memCircuits = [];
+function saveCustomCircuits(list) {
+  memCircuits = list.slice();
+  try { localStorage.setItem('tron-circuits', JSON.stringify(list)); } catch (e) {}
+}
+function circuits() { return [...PRESETS, ...loadCustomCircuits()]; }
+
+let circuitIndex = 0, circuitVersion = 0, testCircuit = null;
+try {
+  const savedName = localStorage.getItem('tron-circuit');
+  const found = circuits().findIndex(c => c.name === savedName);
+  if (found >= 0) circuitIndex = found;
+} catch (e) {}
+
+let activeCells = [];
+function activeCircuitCells() { return activeCells; }
+
+// à appeler dès que le circuit choisi (ou testé) change
+function refreshCircuit() {
+  const list = circuits();
+  if (circuitIndex >= list.length) circuitIndex = 0;
+  activeCells = net && net.cells ? net.cells : testCircuit ? testCircuit.cells : list[circuitIndex].cells;
+  circuitVersion++;
+  if (!editor) drawObstacleLayer(new Set(activeCells));
+  document.getElementById('circLabel').textContent = list[circuitIndex].name;
+}
+
+function selectCircuit(delta) {
+  const list = circuits();
+  circuitIndex = (circuitIndex + delta + list.length) % list.length;
+  try { localStorage.setItem('tron-circuit', list[circuitIndex].name); } catch (e) {}
+  refreshCircuit();
+}
+
+// Calque 2D des obstacles : blocs translucides avec un contour lumineux, redessiné seulement si le circuit change
+const obsLayer = document.createElement('canvas');
+const obsCtx = obsLayer.getContext('2d');
+function drawObstacleLayer(cellSet) {
+  const dpr = window.devicePixelRatio || 1;
+  obsLayer.width = W * dpr; obsLayer.height = H * dpr;
+  obsCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  obsCtx.clearRect(0, 0, W, H);
+  if (!cellSet.size) return;
+  obsCtx.fillStyle = 'rgba(120,200,255,0.16)';
+  for (const i of cellSet) obsCtx.fillRect((i % COLS) * cell, ((i / COLS) | 0) * cell, cell, cell);
+  // contour : uniquement les bords qui touchent une case vide
+  obsCtx.beginPath();
+  for (const i of cellSet) {
+    const x = (i % COLS) * cell, y = ((i / COLS) | 0) * cell, cx = i % COLS, cy = (i / COLS) | 0;
+    if (cy === 0 || !cellSet.has(i - COLS)) { obsCtx.moveTo(x, y); obsCtx.lineTo(x + cell, y); }
+    if (cy === ROWS - 1 || !cellSet.has(i + COLS)) { obsCtx.moveTo(x, y + cell); obsCtx.lineTo(x + cell, y + cell); }
+    if (cx === 0 || !cellSet.has(i - 1)) { obsCtx.moveTo(x, y); obsCtx.lineTo(x, y + cell); }
+    if (cx === COLS - 1 || !cellSet.has(i + 1)) { obsCtx.moveTo(x + cell, y); obsCtx.lineTo(x + cell, y + cell); }
+  }
+  obsCtx.strokeStyle = '#cfefff';
+  obsCtx.lineWidth = Math.max(1, cell * 0.18);
+  obsCtx.shadowColor = '#7fd8ff'; obsCtx.shadowBlur = cell;
+  obsCtx.stroke();
+}
+
+// ---------- Editeur de circuits ----------
+let editor = null;
+const edBar = document.getElementById('editorBar');
+const nameInput = document.getElementById('circName');
+
+function openEditor() {
+  const c = circuits()[circuitIndex];
+  editor = { cells: new Set(c.cells), tool: 'paint', size: 1, sym: 'mirror', drag: null, hover: null, painting: false, erase: false };
+  nameInput.value = c.preset ? '' : c.name;
+  syncEditorButtons();
+  reopenEditor();
+  edMsg(c.preset ? 'Circuit fourni : donne-lui un nouveau nom pour enregistrer ta version' : 'Clic gauche : dessiner - clic droit : effacer - les zones de départ sont protégées');
+}
+
+// (ré)affiche l'éditeur avec son contenu actuel, toujours en vue 2D
+function reopenEditor() {
+  state = 'editor';
+  show(null);
+  hud.classList.add('hidden');
+  edBar.classList.remove('hidden');
+  canvas.style.visibility = 'visible';
+  if (three) three.renderer.domElement.style.display = 'none';
+  splitLine.style.display = 'none';
+  document.getElementById('viewTag').textContent = 'EDITEUR - ECHAP POUR REVENIR';
+  resize();
+}
+
+function closeEditor() {
+  editor = null;
+  edBar.classList.add('hidden');
+  hud.classList.remove('hidden');
+  state = 'menu';
+  show('menu');
+  refreshCircuit();
+  applyView();
+  resize();
+}
+
+function edMsg(text) { document.getElementById('edMsg').textContent = text; }
+
+function syncEditorButtons() {
+  document.querySelectorAll('[data-tool]').forEach(b => b.classList.toggle('sel', b.dataset.tool === editor.tool));
+  document.querySelectorAll('[data-size]').forEach(b => b.classList.toggle('sel', +b.dataset.size === editor.size));
+  document.querySelectorAll('[data-sym]').forEach(b => b.classList.toggle('sel', b.dataset.sym === editor.sym));
+}
+
+// pose ou retire une case, ainsi que ses reflets selon la symétrie choisie
+function edSetCell(x, y, erase) {
+  const pts = [[x, y]];
+  if (editor.sym !== 'none') pts.push([COLS - 1 - x, ROWS - 1 - y]);           // miroir : symétrie centrale
+  if (editor.sym === 'quad') pts.push([COLS - 1 - x, y], [x, ROWS - 1 - y]);  // 4 coins
+  for (const [px, py] of pts) {
+    if (px < 0 || py < 0 || px >= COLS || py >= ROWS) continue;
+    const i = py * COLS + px;
+    if (PROTECTED.has(i)) continue;
+    if (erase) editor.cells.delete(i); else editor.cells.add(i);
+  }
+}
+
+function edBrush(cx, cy, erase) {
+  const n = editor.size, off = Math.floor((n - 1) / 2);
+  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) edSetCell(cx - off + i, cy - off + j, erase);
+  drawObstacleLayer(editor.cells);
+}
+
+function edCellAt(e) {
+  const r = canvas.getBoundingClientRect();
+  return { x: Math.floor((e.clientX - r.left) / cell), y: Math.floor((e.clientY - r.top) / cell) };
+}
+
+canvas.addEventListener('contextmenu', e => { if (state === 'editor') e.preventDefault(); });
+canvas.addEventListener('pointerdown', e => {
+  if (state !== 'editor') return;
+  canvas.setPointerCapture(e.pointerId);
+  const c = edCellAt(e);
+  editor.erase = editor.tool === 'erase' || e.button === 2;
+  if (editor.tool === 'rect') editor.drag = { x0: c.x, y0: c.y, x1: c.x, y1: c.y };
+  else { editor.painting = true; edBrush(c.x, c.y, editor.erase); }
+});
+canvas.addEventListener('pointermove', e => {
+  if (state !== 'editor') return;
+  const c = edCellAt(e);
+  editor.hover = c;
+  if (editor.painting) edBrush(c.x, c.y, editor.erase);
+  if (editor.drag) { editor.drag.x1 = c.x; editor.drag.y1 = c.y; }
+});
+canvas.addEventListener('pointerup', () => {
+  if (state !== 'editor') return;
+  if (editor.drag) {
+    const d = editor.drag;
+    for (let y = Math.min(d.y0, d.y1); y <= Math.max(d.y0, d.y1); y++)
+      for (let x = Math.min(d.x0, d.x1); x <= Math.max(d.x0, d.x1); x++) edSetCell(x, y, editor.erase);
+    editor.drag = null;
+    drawObstacleLayer(editor.cells);
+  }
+  editor.painting = false;
+});
+canvas.addEventListener('pointerleave', () => { if (editor) editor.hover = null; });
+
+function renderEditor() {
+  ctx.save();
+  ctx.clearRect(0, 0, W, H);
+  ctx.drawImage(bg, 0, 0, W, H);
+  // zones de départ protégées, dans la couleur de chaque pilote
+  SPAWNS.forEach((s, k) => {
+    ctx.fillStyle = RIDERS[k].color + '22';
+    for (let i = -2; i <= 10; i++) {
+      const x = s.x + DX[s.dir] * i, y = s.y + DY[s.dir] * i;
+      ctx.fillRect((x - (s.dir % 2 === 0 ? 1 : 0)) * cell, (y - (s.dir % 2 === 1 ? 1 : 0)) * cell,
+        cell * (s.dir % 2 === 0 ? 3 : 1), cell * (s.dir % 2 === 1 ? 3 : 1));
+    }
+    ctx.save();
+    ctx.translate((s.x + 0.5) * cell, (s.y + 0.5) * cell);
+    ctx.rotate(ANGLES[s.dir]);
+    ctx.fillStyle = RIDERS[k].color;
+    ctx.shadowColor = RIDERS[k].color; ctx.shadowBlur = cell;
+    ctx.beginPath(); ctx.moveTo(cell * 1.5, 0); ctx.lineTo(-cell, -cell); ctx.lineTo(-cell, cell); ctx.closePath(); ctx.fill();
+    ctx.restore();
+  });
+  ctx.drawImage(obsLayer, 0, 0, W, H);
+
+  // aperçu du rectangle en cours
+  if (editor.drag) {
+    const d = editor.drag;
+    ctx.strokeStyle = editor.erase ? '#ff5a5a' : '#ffffff';
+    ctx.setLineDash([4, 3]);
+    ctx.strokeRect(Math.min(d.x0, d.x1) * cell, Math.min(d.y0, d.y1) * cell,
+      (Math.abs(d.x1 - d.x0) + 1) * cell, (Math.abs(d.y1 - d.y0) + 1) * cell);
+    ctx.setLineDash([]);
+  }
+  // contour du pinceau sous la souris
+  if (editor.hover && editor.tool !== 'rect') {
+    const n = editor.size, off = Math.floor((n - 1) / 2);
+    ctx.strokeStyle = editor.tool === 'erase' ? '#ff5a5a' : 'rgba(255,255,255,0.8)';
+    ctx.strokeRect((editor.hover.x - off) * cell, (editor.hover.y - off) * cell, n * cell, n * cell);
+  }
+  // axes de symétrie
+  if (editor.sym !== 'none') {
+    ctx.strokeStyle = 'rgba(255,255,255,0.12)';
+    ctx.setLineDash([6, 6]);
+    ctx.beginPath();
+    ctx.moveTo(W / 2, 0); ctx.lineTo(W / 2, H);
+    ctx.moveTo(0, H / 2); ctx.lineTo(W, H / 2);
+    ctx.stroke();
+    ctx.setLineDash([]);
+  }
+  ctx.restore();
+}
+
+function edSave() {
+  const name = nameInput.value.trim().toUpperCase();
+  if (!name) return edMsg('Donne un nom au circuit avant de l\'enregistrer');
+  if (PRESETS.some(p => p.name === name)) return edMsg('Ce nom est réservé à un circuit fourni, choisis-en un autre');
+  const list = loadCustomCircuits().filter(c => c.name !== name);
+  list.push({ name, cells: cleanCells([...editor.cells]) });
+  saveCustomCircuits(list);
+  circuitIndex = circuits().findIndex(c => c.name === name);
+  try { localStorage.setItem('tron-circuit', name); } catch (e) {}
+  edMsg(`Circuit "${name}" enregistré - il est sélectionné pour tes prochaines parties`);
+}
+
+function edDelete() {
+  const name = nameInput.value.trim().toUpperCase();
+  const list = loadCustomCircuits();
+  if (!list.some(c => c.name === name)) return edMsg('Seuls tes circuits enregistrés peuvent être supprimés');
+  saveCustomCircuits(list.filter(c => c.name !== name));
+  circuitIndex = 0;
+  edMsg(`Circuit "${name}" supprimé`);
+}
+
+function edTest() {
+  testCircuit = { name: nameInput.value.trim().toUpperCase() || 'ESSAI', cells: cleanCells([...editor.cells]) };
+  edBar.classList.add('hidden');
+  hud.classList.remove('hidden');
+  editorKeep = editor; // l'éditeur est mis de côté pendant l'essai
+  editor = null;
+  refreshCircuit();
+  applyView();
+  startGame('solo3');
+}
+let editorKeep = null;
+
+document.querySelectorAll('[data-tool]').forEach(b => b.addEventListener('click', () => { editor.tool = b.dataset.tool; syncEditorButtons(); }));
+document.querySelectorAll('[data-size]').forEach(b => b.addEventListener('click', () => { editor.size = +b.dataset.size; syncEditorButtons(); }));
+document.querySelectorAll('[data-sym]').forEach(b => b.addEventListener('click', () => { editor.sym = b.dataset.sym; syncEditorButtons(); }));
+document.getElementById('edSave').addEventListener('click', edSave);
+document.getElementById('edTest').addEventListener('click', edTest);
+document.getElementById('edClear').addEventListener('click', () => { editor.cells.clear(); drawObstacleLayer(editor.cells); edMsg('Circuit vidé'); });
+document.getElementById('edDelete').addEventListener('click', edDelete);
+document.getElementById('edBack').addEventListener('click', closeEditor);
+document.getElementById('openEditor').addEventListener('click', openEditor);
+document.getElementById('circPrev').addEventListener('click', () => selectCircuit(-1));
+document.getElementById('circNext').addEventListener('click', () => selectCircuit(1));
+
+// ---------- Messages rapides pendant la course ----------
+// Seul le numéro du message circule en ligne : pas de texte libre pendant la course.
+const QUICK_MSGS = ['GG', 'BIEN JOUE !', 'OUPS...', "A L'ATTAQUE !"];
+const QUICK_KEYS_P1 = { Digit1: 0, Digit2: 1, Digit3: 2, Digit4: 3 };
+const QUICK_KEYS_P2 = { Digit7: 0, Digit8: 1, Digit9: 2, Digit0: 3, Numpad1: 0, Numpad2: 1, Numpad3: 2, Numpad4: 3 };
+const QUICK_COOLDOWN = 1500; // ms entre deux messages d'un même joueur
+const QUICK_SHOW = 3000;     // durée de la bulle au-dessus de la moto
+
+function quickAllowed() { return state === 'play' || state === 'countdown' || state === 'roundover'; }
+
+function requestQuick(p, i) {
+  if (!quickAllowed() || !(i >= 0 && i < QUICK_MSGS.length)) return;
+  const now = performance.now();
+  if (p.quickCd && now < p.quickCd) return;
+  p.quickCd = now + QUICK_COOLDOWN;
+  if (isGuest()) return netSend({ t: 'quick', i, who: localWho(p) }); // l'hôte valide et relaie
+  showQuick(p, i);
+  if (net && net.role === 'host') broadcastQuick(p, i);
+}
+
+function broadcastQuick(p, i) {
+  for (const g of net.guests) if (g.conn.open) g.conn.send({ t: 'quick', id: p.id, i });
+}
+
+function showQuick(p, i) {
+  const text = QUICK_MSGS[i];
+  p.say = { text, until: performance.now() + QUICK_SHOW };
+  // fil des messages en haut à gauche
+  const feed = document.getElementById('quickFeed');
+  const line = document.createElement('div');
+  line.style.setProperty('--c', p.color);
+  const who = document.createElement('b');
+  who.textContent = displayName(p) + ' : ';
+  line.append(who, text);
+  feed.appendChild(line);
+  while (feed.children.length > 4) feed.firstChild.remove();
+  setTimeout(() => line.classList.add('fade'), 3500);
+  setTimeout(() => line.remove(), 4100);
+  beep(900, 0.05);
+}
+
+function speaking(p) { return p.say && performance.now() < p.say.until; }
+
+// bulle dessinée dans le canvas en vue 2D
+function drawSpeech(p) {
+  if (!speaking(p)) return;
+  const h = headPos(p);
+  ctx.save();
+  ctx.font = `700 ${Math.max(10, cell * 1.2)}px Orbitron, system-ui, sans-serif`;
+  const tw = ctx.measureText(p.say.text).width, pad = cell * 0.7, bh = cell * 2.2;
+  const x = Math.min(W - tw / 2 - pad, Math.max(tw / 2 + pad, h.x)), y = Math.max(bh + cell, h.y - cell * 2.2);
+  ctx.fillStyle = 'rgba(3,4,10,0.88)';
+  ctx.strokeStyle = p.color; ctx.lineWidth = 1.5;
+  ctx.shadowColor = p.color; ctx.shadowBlur = cell;
+  ctx.fillRect(x - tw / 2 - pad, y - bh, tw + pad * 2, bh);
+  ctx.strokeRect(x - tw / 2 - pad, y - bh, tw + pad * 2, bh);
+  ctx.shadowBlur = 0;
+  ctx.fillStyle = '#ffffff';
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillText(p.say.text, x, y - bh / 2);
+  ctx.restore();
+}
+
+// bulles en 3D : éléments HTML placés à l'écran à partir de la position 3D de la moto
+const bubbleEls = new Map();
+function placeBubbles3D(cam) {
+  const box = document.getElementById('bubbles');
+  for (const b of bubbleEls.values()) b.style.display = 'none';
+  if (!cam) return;
+  for (const p of players) {
+    let b = bubbleEls.get(p.id);
+    if (!speaking(p)) continue;
+    if (!b) { b = document.createElement('div'); b.className = 'bubble'; box.appendChild(b); bubbleEls.set(p.id, b); }
+    const h = headCell(p);
+    const v = new THREE.Vector3(h.x - COLS / 2, 3.2, h.y - ROWS / 2).project(cam);
+    if (v.z > 1 || Math.abs(v.x) > 1.1 || Math.abs(v.y) > 1.1) { b.style.display = 'none'; continue; } // hors champ
+    b.style.display = 'block';
+    b.style.setProperty('--c', p.color);
+    b.style.left = ((v.x + 1) / 2 * W) + 'px';
+    b.style.top = ((1 - v.y) / 2 * H) + 'px';
+    if (b.textContent !== p.say.text) b.textContent = p.say.text;
+  }
+}
+
+// ---------- Multijoueur en ligne (PeerJS / WebRTC) ----------
+// L'hôte calcule toute la partie ; les invités envoient leurs commandes et reçoivent l'état 30 fois par seconde.
+const NET_PREFIX = 'tron-neon-';
+const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // sans 0/O ni 1/I, pour éviter les confusions
+const SNAP_RATE = 1 / 30;
+let onlineFillAI = true;
+const el = id => document.getElementById(id);
+
+function isGuest() { return !!(net && net.role === 'guest'); }
+function netSend(msg) { if (net && net.conn && net.conn.open) net.conn.send(msg); }
+function onlineMsg(text) { el('onMsg').textContent = text; }
+
+// ---- pseudos ----
+// Lettres, chiffres, espace et - _ . uniquement, 12 caractères maximum
+function cleanPseudo(s) {
+  return String(s || '').toUpperCase().replace(/[^A-Z0-9ÀÂÄÇÉÈÊËÎÏÔÖÙÛÜ _.-]/g, '').replace(/\s+/g, ' ').trim().slice(0, 12);
+}
+// tout texte venant d'un joueur passe par là avant d'être inséré en HTML
+function escapeHtml(s) {
+  return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+function myPseudo() { return cleanPseudo(el('onName').value) || 'PILOTE'; }
+// pseudo affiché pour une moto en ligne (sinon le nom de sa couleur)
+function displayName(p) { return (net && net.names && net.names[p.id]) || p.name; }
+
+(function initPseudo() {
+  let saved = '';
+  try { saved = localStorage.getItem('tron-pseudo') || ''; } catch (e) {}
+  el('onName').value = cleanPseudo(saved) || 'PILOTE' + Math.floor(10 + Math.random() * 90);
+  el('onName').addEventListener('change', () => {
+    el('onName').value = myPseudo();
+    try { localStorage.setItem('tron-pseudo', myPseudo()); } catch (e) {}
+  });
+})();
+
+function openOnline() {
+  netLeave();
+  // réveille le serveur de classement en avance (un serveur gratuit s'endort quand personne ne joue)
+  fetch(lbServer() + '/api/health', { signal: AbortSignal.timeout(LB_WAKE) }).catch(() => {});
+  state = 'online';
+  show('online');
+  el('onChoice').classList.remove('hidden');
+  el('onJoinRow').classList.add('hidden');
+  el('onRoom').classList.add('hidden');
+  el('onHostRow').classList.add('hidden');
+  el('onLocalRow').classList.add('hidden');
+  el('onName').disabled = false; // le pseudo se choisit avant de créer ou rejoindre
+  onlineMsg(typeof Peer === 'undefined'
+    ? "Le module réseau n'a pas pu être chargé : vérifie ta connexion internet"
+    : 'Crée une partie et donne le code à tes amis, ou rejoins la leur');
+}
+
+function netLeave() {
+  if (!net) return;
+  const old = net;
+  net = null;
+  try { old.peer.destroy(); } catch (e) {}
+  placeChat('lobby'); // le chat retourne dans le salon
+  MODES.online = [];
+  refreshCircuit();
+}
+
+// mine : places (index) occupées par les joueurs de CET écran
+function lobbyHTML(slots, mine) {
+  return slots.map((s, i) => `<tr><td class="who" style="--c:${RIDERS[i].color}">${RIDERS[i].name}</td>
+    <td style="text-align:left">${escapeHtml(s.label)}${mine.includes(i) ? ' (VOUS)' : ''}</td></tr>`).join('');
+}
+
+// bouton "2 joueurs sur cet écran" (hôte comme invité)
+function renderSplitButton(two) {
+  el('onSplit').textContent = '2 JOUEURS SUR CET ECRAN : ' + (two ? 'OUI' : 'NON');
+  el('onSplit').classList.toggle('sel', two);
+}
+
+function toggleSplit() {
+  if (!net) return;
+  if (net.role === 'host') {
+    if (!net.hostTwo && humanCount() >= 4) return onlineMsg('Plus de place : 4 pilotes maximum');
+    net.hostTwo = !net.hostTwo;
+    renderSplitButton(net.hostTwo);
+    renderLobby(); broadcastLobby();
+  } else netSend({ t: 'local', two: !net.two }); // l'hôte vérifie qu'il reste de la place
+}
+
+function humanCount() {
+  return 1 + (net.hostTwo ? 1 : 0) + net.guests.reduce((n, g) => n + (g.two ? 2 : 1), 0);
+}
+
+// --- côté hôte ---
+// ---- chat du salon ----
+const CHAT_MAX = 120;
+const RIDER_COLORS = RIDERS.map(r => r.color);
+
+// le texte est toujours inséré comme texte brut : un joueur ne peut pas injecter de HTML chez les autres
+function chatAdd(from, color, text) {
+  const log = el('chatLog');
+  const line = document.createElement('div');
+  if (from) {
+    const who = document.createElement('span');
+    who.className = 'from';
+    who.style.setProperty('--c', RIDER_COLORS.includes(color) ? color : '#19e6ff');
+    who.textContent = from + ' : ';
+    line.appendChild(who);
+  } else line.className = 'sys';
+  line.appendChild(document.createTextNode(String(text).slice(0, CHAT_MAX)));
+  log.appendChild(line);
+  while (log.children.length > 80) log.firstChild.remove();
+  log.scrollTop = log.scrollHeight;
+}
+
+function chatSend() {
+  const input = el('chatInput');
+  const text = input.value.trim().slice(0, CHAT_MAX);
+  input.value = '';
+  if (!text || !net) return;
+  if (net.role === 'host') hostChat(null, text);
+  else netSend({ t: 'chat', text });
+}
+
+// côté hôte : signe le message avec la place du joueur, l'affiche et le renvoie à tout le monde
+function hostChat(peer, text) {
+  // le message est signé du pseudo (le J1 de l'écran qui écrit), dans la couleur de sa moto
+  let i, from;
+  if (net.roster && state !== 'online') {
+    i = peer ? net.roster.findIndex(r => r.peer === peer) : net.roster.findIndex(r => r.kind === 'h1');
+    if (i < 0) return;
+    from = (net.names && net.names[i]) || RIDERS[i].name;
+  } else {
+    const slots = lobbySlots();
+    i = peer ? slots.findIndex(s => s.peer === peer) : 0;
+    if (i < 0) return;
+    from = slots[i].name;
+  }
+  const msg = { t: 'chat', from, color: RIDERS[i].color, text: String(text).slice(0, CHAT_MAX) };
+  chatAdd(msg.from, msg.color, msg.text);
+  for (const g of net.guests) if (g.conn.open) g.conn.send(msg);
+  if (peer && isMenuState()) beep(1200, 0.04); // pas de bip pendant la course
+}
+
+// Un seul chat, déplacé dans l'écran affiché (salon, classement ou podium) pour garder tout l'historique.
+// Hors ligne, il reste rangé dans le salon (caché).
+function placeChat(where) {
+  const chat = el('chat');
+  if (!net || where === 'lobby') return el('onRoom').appendChild(chat);
+  const screen = el(where);
+  screen.insertBefore(chat, screen.querySelector('.btns'));
+  el('chatLog').scrollTop = el('chatLog').scrollHeight;
+}
+
+function hostSystem(text) {
+  chatAdd('', '', text);
+  for (const g of net.guests) if (g.conn.open) g.conn.send({ t: 'chat', from: '', text });
+}
+
+function hostCreate() {
+  if (typeof Peer === 'undefined') return;
+  netLeave();
+  el('chatLog').innerHTML = '';
+  placeChat('lobby');
+  const code = Array.from({ length: 5 }, () => CODE_CHARS[(Math.random() * CODE_CHARS.length) | 0]).join('');
+  const peer = new Peer(NET_PREFIX + code);
+  net = { role: 'host', peer, code, guests: [], roster: null, round: 0, snapT: 0, champ: null, hostTwo: false, name: myPseudo(), names: [], pid: myPid(), pids: [] };
+  el('onName').value = net.name;
+  el('onName').disabled = true;
+  renderSplitButton(false);
+  onlineMsg('Création de la partie...');
+  peer.on('open', () => {
+    el('onChoice').classList.add('hidden');
+    el('onJoinRow').classList.add('hidden');
+    el('onRoom').classList.remove('hidden');
+    el('onHostRow').classList.remove('hidden');
+    el('onLocalRow').classList.remove('hidden');
+    el('onCodeShow').textContent = code;
+    // serveur de classement de l'hôte : il fait foi pour toute la partie
+    const base = lbServer();
+    ensureAccount(base).then(id => {
+      if (!net || net.role !== 'host') return;
+      net.server = base; net.sid = id;
+      renderLobby(); broadcastLobby();
+    }).catch(() => onlineMsg('Serveur de classement injoignable : la partie ne comptera pas au classement en ligne'));
+    onlineMsg('Donne ce code à tes amis (3 maximum), puis lance la partie quand tout le monde est là');
+    renderLobby();
+  });
+  peer.on('error', err => {
+    if (err.type === 'unavailable-id') return hostCreate(); // code déjà pris : on en tire un autre
+    onlineMsg('Erreur réseau : ' + err.type);
+  });
+  peer.on('connection', conn => {
+    conn.on('open', () => {
+      if (!net || state !== 'online' || humanCount() >= 4) {
+        conn.send({ t: 'full' });
+        return setTimeout(() => conn.close(), 300);
+      }
+      // pseudo provisoire, remplacé dès que l'invité envoie le sien ("hello")
+      net.guests.push({ conn, peer: conn.peer, lastChat: 0, name: uniquePseudo('JOUEUR ' + (net.guests.length + 2)) });
+      renderLobby();
+      broadcastLobby();
+    });
+    conn.on('data', msg => hostReceive(conn.peer, msg));
+    conn.on('close', () => hostGuestLeft(conn.peer));
+  });
+}
+
+// places de la partie : chaque écran peut avoir 1 ou 2 joueurs (sub = 0 pour J1, 1 pour J2 de cet écran)
+// name : pseudo affiché en jeu ; le 2e joueur d'un écran prend le pseudo suivi de "-2"
+function lobbySlots() {
+  const slots = [{ kind: 'host', name: net.name, label: net.name + ' (HOTE)', sub: 0, pid: net.pid }];
+  if (net.hostTwo) slots.push({ kind: 'host', name: net.name.slice(0, 10) + '-2', label: net.name.slice(0, 10) + '-2 (HOTE)', sub: 1, pid: net.pid + '-2' });
+  net.guests.forEach(g => {
+    slots.push({ kind: 'net', name: g.name, label: g.name, peer: g.peer, sub: 0, pid: g.pid || null });
+    if (g.two) slots.push({ kind: 'net', name: g.name.slice(0, 10) + '-2', label: g.name.slice(0, 10) + '-2', peer: g.peer, sub: 1, pid: g.pid ? g.pid + '-2' : null });
+  });
+  if (onlineFillAI) while (slots.length < 4) slots.push({ kind: 'ai', name: null, label: 'IA' });
+  return slots;
+}
+
+// deux joueurs ne peuvent pas avoir le même pseudo : on ajoute un chiffre
+function uniquePseudo(name, self) {
+  const taken = new Set([net.name, ...net.guests.filter(g => g !== self).map(g => g.name)]);
+  let out = name, n = 2;
+  while (taken.has(out)) out = name.slice(0, 10) + ' ' + n++;
+  return out;
+}
+
+function slotsOf(slots, peer) { return slots.map((s, i) => (s.peer === peer ? i : -1)).filter(i => i >= 0); }
+
+function renderLobby() {
+  const slots = lobbySlots();
+  el('onLobby').innerHTML = lobbyHTML(slots, slots.map((s, i) => (s.kind === 'host' ? i : -1)).filter(i => i >= 0));
+  el('onStart').disabled = el('onStartTourney').disabled = net.guests.length === 0;
+  el('onFillAI').textContent = 'COMPLETER AVEC DES IA : ' + (onlineFillAI ? 'OUI' : 'NON');
+}
+
+function broadcastLobby() {
+  const all = lobbySlots();
+  const slots = all.map(s => ({ label: s.label }));
+  net.guests.forEach(g => g.conn.send({ t: 'lobby', slots, yours: slotsOf(all, g.peer), two: !!g.two, server: net.server || null }));
+}
+
+// lance une partie libre, ou un tournoi (asTourney), avec les joueurs du salon
+function hostStartMatch(asTourney) {
+  if (!net || net.role !== 'host' || !net.guests.length) return;
+  endTournament(); // rend les réglages du menu avant de relancer
+  const slots = lobbySlots();
+  net.roster = slots.map(s => ({
+    kind: s.kind === 'host' ? (s.sub ? 'h2' : 'h1') : s.kind, peer: s.peer || null, sub: s.sub || 0,
+  }));
+  MODES.online = net.roster.map(r => r.kind);
+  net.names = slots.map(s => s.name || null);
+  net.pids = slots.map(s => s.pid || null); // identifiants pour le classement entre amis
+  net.sids = slots.map(s => s.sub ? null : s.kind === 'host' ? net.sid || null
+    : s.kind === 'net' ? ((net.guests.find(g => g.peer === s.peer) || {}).sid || null) : null);
+  net.champ = null;
+  const cells = activeCircuitCells();
+  net.guests.forEach(g => g.conn.send({
+    t: 'start', kinds: MODES.online, names: net.names, sids: net.sids, cells, tourney: !!asTourney, yours: slotsOf(slots, g.peer),
+  }));
+  if (asTourney) startTournament('online'); else startGame('online');
+}
+
+function hostReceive(peerId, msg) {
+  if (msg.t === 'sid') {
+    const g = net.guests.find(o => o.peer === peerId);
+    const taken = [net.sid, ...net.guests.filter(o => o !== g).map(o => o.sid)];
+    if (g && typeof msg.id === 'string' && /^[a-z0-9]{12}$/.test(msg.id) && !taken.includes(msg.id)) g.sid = msg.id;
+    return;
+  }
+  if (msg.t === 'hello') {
+    const g = net.guests.find(o => o.peer === peerId);
+    if (!g || g.hello) return;
+    g.hello = true;
+    g.name = uniquePseudo(cleanPseudo(msg.name) || g.name, g);
+    // identifiant pour le classement (refusé s'il est déjà pris par un autre joueur)
+    const taken = [net.pid, ...net.guests.filter(o => o !== g).map(o => o.pid)];
+    g.pid = validPid(msg.pid) && !msg.pid.endsWith('-2') && !taken.includes(msg.pid) ? msg.pid : null;
+    // fusion des historiques : on récupère celui de l'invité, puis on renvoie l'ensemble à tous
+    mergeMatches(msg.matches);
+    const all = matchList();
+    for (const o of net.guests) if (o.conn.open) o.conn.send({ t: 'sync', matches: all });
+    renderLobby(); broadcastLobby();
+    hostSystem(`${g.name} a rejoint la partie`);
+    return;
+  }
+  if (msg.t === 'quick') {
+    const p = players.find(o => o.peer === peerId && (o.sub || 0) === (msg.who || 0));
+    const i = msg.i, now = performance.now();
+    if (!p || !Number.isInteger(i) || i < 0 || i >= QUICK_MSGS.length || !quickAllowed()) return;
+    if (p.quickCdNet && now < p.quickCdNet) return; // l'hôte applique aussi le délai entre deux messages
+    p.quickCdNet = now + QUICK_COOLDOWN - 200;
+    showQuick(p, i);
+    broadcastQuick(p, i);
+    return;
+  }
+  if (msg.t === 'chat') {
+    const g = net.guests.find(o => o.peer === peerId);
+    const now = performance.now();
+    if (!g || typeof msg.text !== 'string' || now - g.lastChat < 400) return; // anti-spam léger
+    g.lastChat = now;
+    const text = msg.text.trim();
+    if (text) hostChat(peerId, text);
+    return;
+  }
+  // demande "2 joueurs sur cet écran" d'un invité, dans le salon
+  if (msg.t === 'local') {
+    const g = net.guests.find(o => o.peer === peerId);
+    if (!g || state !== 'online') return;
+    if (msg.two && !g.two && humanCount() >= 4) return g.conn.send({ t: 'localDenied' });
+    g.two = !!msg.two;
+    renderLobby(); broadcastLobby();
+    return;
+  }
+  // msg.who : 0 = J1, 1 = J2 de l'écran de l'invité
+  const p = players.find(o => o.peer === peerId && (o.sub || 0) === (msg.who || 0));
+  if (!p || p.ai) return;
+  if (msg.t === 'boost') p.boosting = !!msg.on;
+  if (!p.alive || state === 'online') return;
+  if (msg.t === 'dir') queueDir(p, msg.d);
+  if (msg.t === 'turn') turnRelative(p, msg.side === 1 ? 1 : 3);
+}
+
+// un invité part : il quitte le salon, ou une IA reprend sa moto en pleine partie
+function hostGuestLeft(peerId) {
+  if (!net || net.role !== 'host') return;
+  const gone = net.guests.find(g => g.peer === peerId);
+  const who = gone ? gone.name : 'Un joueur';
+  net.guests = net.guests.filter(g => g.peer !== peerId);
+  if (state === 'online') { renderLobby(); broadcastLobby(); return hostSystem(`${who} a quitté la partie`); }
+  for (const p of players) if (p.peer === peerId) { p.ai = true; p.kind = 'ai'; p.boosting = false; p.peer = null; }
+  if (net.roster) {
+    net.roster.forEach((r, i) => { if (r.peer === peerId) { r.kind = 'ai'; r.peer = null; net.names[i] = null; if (net.pids) net.pids[i] = null; if (net.sids) net.sids[i] = null; } });
+    MODES.online = net.roster.map(r => r.kind);
+  }
+  buildHud(); updateHud();
+  for (const g of net.guests) g.conn.send({ t: 'kinds', kinds: MODES.online, names: net.names, sids: net.sids });
+  hostSystem(`${who} a quitté la partie : une IA prend sa place`);
+}
+
+const r2 = v => Math.round(v * 100) / 100;
+function netTick(dt) {
+  if (!net || net.role !== 'host' || !net.roster || state === 'online' || !net.guests.length) return;
+  net.snapT += dt;
+  if (net.snapT < SNAP_RATE) return;
+  net.snapT = 0;
+  const base = BASE_SPEED + Math.min(MAX_EXTRA, roundTime * SPEED_RAMP);
+  const snap = {
+    t: 's', round: net.round, st: state, tm: r2(timer), rt: r2(roundTime), msg: message, mc: messageColor,
+    sc: scores, ch: net.champ,
+    tn: tourney ? { s: tourney.stage, r: tourney.riders } : null, // classement du tournoi
+    p: players.map(p => {
+      let s = base;
+      if (p.rush > 0 || (wantsBoost(p) && p.boost > 0)) s *= BOOST_MULT;
+      if (p.slow > 0) s *= SLOW_MULT;
+      return [p.x, p.y, p.px, p.py, p.dir, r2(p.progress), p.alive ? 1 : 0, r2(p.fade), r2(p.boost),
+        wantsBoost(p) ? 1 : 0, r2(p.rush), r2(p.ghost), r2(p.slow), p.shield ? 1 : 0, r2(s * timeScale),
+        trailPoints(p).flatMap(q => [r2(q.x), r2(q.y)])];
+    }),
+    b: bonuses.map(b => [b.id, b.x, b.y, b.type, r2(b.life)]),
+  };
+  for (const g of net.guests) if (g.conn.open) g.conn.send(snap);
+}
+
+// --- côté invité ---
+function guestJoin() {
+  if (typeof Peer === 'undefined') return;
+  const code = el('onCode').value.trim().toUpperCase();
+  if (code.length !== 5) return onlineMsg('Le code fait 5 caractères');
+  netLeave();
+  el('chatLog').innerHTML = '';
+  placeChat('lobby');
+  el('onName').value = myPseudo();
+  el('onName').disabled = true;
+  const peer = new Peer();
+  net = {
+    role: 'guest', peer, code, conn: null, yours: [], two: false, round: -1, cells: null, overShown: false,
+    keyBoost: [false, false], padBoost: [false, false], sentBoost: [false, false], // un état par joueur de cet écran
+  };
+  renderSplitButton(false);
+  onlineMsg(`Connexion à la partie ${code}...`);
+  peer.on('open', () => {
+    const conn = peer.connect(NET_PREFIX + code, { serialization: 'json' });
+    net.conn = conn;
+    conn.on('open', () => {
+      conn.send({ t: 'hello', name: myPseudo(), pid: myPid(), matches: matchList() }); // l'hôte vérifie et peut ajuster le pseudo
+      onlineMsg("Connecté ! En attente du lancement par l'hôte...");
+    });
+    conn.on('data', guestReceive);
+    conn.on('close', () => guestLost("La connexion avec l'hôte est coupée"));
+  });
+  peer.on('error', err => {
+    onlineMsg(err.type === 'peer-unavailable' ? 'Aucune partie avec ce code' : 'Erreur réseau : ' + err.type);
+  });
+}
+
+function guestLost(text) {
+  if (!net) return;
+  for (const p of players) stopEngine(p);
+  players = []; hud.innerHTML = '';
+  openOnline();
+  onlineMsg(text);
+}
+
+// mes places : la 1re est J1 de cet écran, la 2e (s'il y en a une) J2
+function guestKinds(kinds) {
+  return kinds.map((k, i) => k === 'ai' ? 'ai' : net.yours[0] === i ? 'h1' : net.yours[1] === i ? 'h2' : 'net');
+}
+
+function guestReceive(msg) {
+  if (!net) return;
+  if (msg.t === 'full') { onlineMsg('Cette partie est complète ou déjà lancée'); return netLeave(); }
+  if (msg.t === 'localDenied') return onlineMsg('Plus de place pour un 2e joueur : 4 pilotes maximum');
+  if (msg.t === 'chat') {
+    chatAdd(typeof msg.from === 'string' ? msg.from.slice(0, 20) : '', msg.color, msg.text);
+    if (msg.from && isMenuState()) beep(1200, 0.04);
+    return;
+  }
+  if (msg.t === 'quick') {
+    const p = players[msg.id];
+    if (p && Number.isInteger(msg.i) && msg.i >= 0 && msg.i < QUICK_MSGS.length) showQuick(p, msg.i);
+    return;
+  }
+  if (msg.t === 'lobby') {
+    const url = normalizeUrl(msg.server);
+    if (url && url !== net.server) {
+      net.server = url;
+      ensureAccount(url).then(id => { if (net && net.server === url) netSend({ t: 'sid', id }); }).catch(() => {});
+    }
+    net.yours = msg.yours; net.two = !!msg.two;
+    renderSplitButton(net.two);
+    el('onLocalRow').classList.remove('hidden');
+    el('onChoice').classList.add('hidden');
+    el('onJoinRow').classList.add('hidden');
+    el('onRoom').classList.remove('hidden');
+    el('onCodeShow').textContent = net.code;
+    el('onLobby').innerHTML = lobbyHTML(msg.slots, msg.yours);
+    return;
+  }
+  if (msg.t === 'start') return guestStart(msg);
+  if (msg.t === 'sync') { mergeMatches(msg.matches); return; }
+  if (msg.t === 'result') {
+    mergeMatches([msg.match]);
+    const sv = msg.server;
+    if (sv && net.server && typeof sv.matchId === 'string' && /^[A-Za-z0-9]{12}$/.test(sv.matchId) && (sv.type === 'partie' || sv.type === 'tournoi')) {
+      submitServerResult(net.server, serverPayload(sv.matchId, sv.type));
+    }
+    return;
+  }
+  if (msg.t === 'kinds') {
+    MODES.online = guestKinds(msg.kinds);
+    if (Array.isArray(msg.names)) net.names = guestNames(msg.names);
+    if (Array.isArray(msg.sids)) net.sids = guestSids(msg.sids);
+    players.forEach((p, i) => { p.kind = MODES.online[i]; p.ai = p.kind === 'ai'; });
+    buildHud(); updateHud();
+    return;
+  }
+  if (msg.t === 's') guestSnapshot(msg);
+}
+
+// les pseudos reçus de l'hôte sont re-nettoyés : on ne fait confiance à personne
+function guestSids(list) { return Array.isArray(list) ? list.slice(0, 4).map(s => (typeof s === 'string' && /^[a-z0-9]{12}$/.test(s) ? s : null)) : []; }
+function guestNames(list) { return list.slice(0, 4).map(n => (n ? cleanPseudo(n) || null : null)); }
+
+function guestStart(msg) {
+  net.yours = msg.yours;
+  MODES.online = guestKinds(msg.kinds);
+  net.names = Array.isArray(msg.names) ? guestNames(msg.names) : [];
+  net.sids = guestSids(msg.sids);
+  net.cells = msg.cells;
+  refreshCircuit();
+  for (const p of players) stopEngine(p);
+  mode = 'online';
+  scores = MODES.online.map(() => 0);
+  players = [];
+  net.round = -1;
+  net.overShown = false;
+  endTournament();
+  if (msg.tourney) {
+    // copie locale du tournoi, mise à jour par les paquets de l'hôte
+    tourney = { mode: 'online', stage: 0, riders: MODES.online.map(() => ({ points: 0, wins: 0, last: 0, results: [] })) };
+  }
+  buildHud();
+  show(null);
+  state = 'countdown';
+  timer = 3;
+}
+
+function guestBuildRound() {
+  for (const p of players) stopEngine(p);
+  particles = []; rings = []; bonuses = [];
+  if (three) reset3D();
+  players = MODES.online.map((kind, i) => {
+    const s = SPAWNS[i];
+    return {
+      id: i, ...RIDERS[i], kind, ai: kind === 'ai',
+      x: s.x, y: s.y, px: s.x, py: s.y, dir: s.dir, progress: 0, alive: true, fade: 1,
+      boost: BOOST_MAX, boosting: false, padBoost: false, rush: 0, ghost: 0, slow: 0, shield: false,
+      spd: 0, netPts: [{ x: s.x + 0.5, y: s.y + 0.5 }],
+    };
+  });
+  updateHud();
+  if (tourney) {
+    const st = TOURNEY_STAGES[tourney.stage], tag = document.getElementById('stageTag');
+    tag.textContent = 'TOURNOI EN LIGNE - ' + stageLabel() + (st.mult > 1 ? ' - POINTS DOUBLES' : '');
+    tag.style.display = 'block';
+  }
+}
+
+function guestSnapshot(m) {
+  if (m.tn && tourney) { tourney.stage = m.tn.s; tourney.riders = m.tn.r; }
+  if (m.round !== net.round) { net.round = m.round; guestBuildRound(); }
+  // bips du compte à rebours, comme chez l'hôte
+  if (m.st === 'countdown' && state === 'countdown' && Math.ceil(m.tm) !== Math.ceil(timer) && m.tm > 0) beep(440, 0.12);
+  if (m.st === 'countdown' && state !== 'countdown') beep(440, 0.12);
+  if (m.st === 'play' && state === 'countdown') beep(880, 0.25);
+
+  timer = m.tm; roundTime = m.rt; message = m.msg; messageColor = m.mc; scores = m.sc;
+  m.p.forEach((d, i) => {
+    const p = players[i];
+    if (!p) return;
+    const wasAlive = p.alive;
+    [p.x, p.y, p.px, p.py, p.dir, p.progress] = d;
+    p.alive = !!d[6]; p.fade = d[7]; p.boost = d[8]; p.boosting = !!d[9];
+    p.rush = d[10]; p.ghost = d[11]; p.slow = d[12]; p.shield = !!d[13]; p.spd = d[14];
+    const f = d[15], pts = [];
+    for (let k = 0; k < f.length; k += 2) pts.push({ x: f[k], y: f[k + 1] });
+    p.netPts = pts;
+    if (wasAlive && !p.alive) crashFx(p);
+  });
+
+  // bonus : on garde les mêmes objets (pour la 3D) ; un bonus qui disparaît avant la fin a été ramassé
+  const known = new Map(bonuses.map(b => [b.id, b]));
+  bonuses = m.b.map(([id, x, y, type, life]) => {
+    const b = known.get(id) || { id, x, y, type };
+    known.delete(id);
+    b.life = life;
+    return b;
+  });
+  for (const gone of known.values()) if (gone.life > 0.3) pickupFx(gone);
+
+  updateHud();
+  if (m.st === 'over') {
+    if (!net.overShown) { net.overShown = true; endGame(m.ch); }
+  } else if (m.st === 'standings') {
+    if (state !== 'standings' && tourney) showStandings();
+  } else if (m.st === 'final') {
+    if (state !== 'final' && tourney) showFinal();
+  } else {
+    // l'hôte a relancé : on referme l'écran de classement
+    if (state === 'standings' || state === 'final') show(null);
+    state = m.st;
+  }
+}
+
+// entre deux paquets, les motos continuent sur leur lancée
+function guestUpdate(dt) {
+  if (state === 'play') for (const p of players) if (p.alive) p.progress = Math.min(2.5, p.progress + p.spd * dt);
+  if (state === 'countdown') timer = Math.max(0, timer - dt);
+  for (const b of bonuses) b.life -= dt;
+}
+
+// numéro du joueur sur cet écran : 0 pour J1, 1 pour J2
+function localWho(p) { return p.kind === 'h2' ? 1 : 0; }
+
+function syncGuestBoost(who) {
+  const on = net.keyBoost[who] || net.padBoost[who];
+  if (on === net.sentBoost[who]) return;
+  net.sentBoost[who] = on;
+  netSend({ t: 'boost', on, who });
+}
+
+el('onSplit').addEventListener('click', toggleSplit);
+el('chatSend').addEventListener('click', chatSend);
+el('chatInput').addEventListener('keydown', e => { if (e.key === 'Enter') chatSend(); });
+el('openOnline').addEventListener('click', () => { initAudio(); openOnline(); });
+el('onHost').addEventListener('click', hostCreate);
+el('onShowJoin').addEventListener('click', () => { el('onJoinRow').classList.remove('hidden'); el('onCode').focus(); });
+el('onJoin').addEventListener('click', guestJoin);
+el('onCode').addEventListener('keydown', e => { if (e.key === 'Enter') guestJoin(); });
+el('onFillAI').addEventListener('click', () => {
+  onlineFillAI = !onlineFillAI;
+  el('onFillAI').classList.toggle('sel', onlineFillAI);
+  if (net && net.role === 'host') { renderLobby(); broadcastLobby(); }
+});
+el('onStart').addEventListener('click', () => hostStartMatch(false));
+el('onStartTourney').addEventListener('click', () => hostStartMatch(true));
+el('onBack').addEventListener('click', () => { netLeave(); state = 'menu'; show('menu'); });
+
+// ---------- Classement entre amis (sans serveur) ----------
+// Chaque navigateur garde l'historique des parties en ligne ; les historiques fusionnent
+// quand des amis se retrouvent dans un salon. Les données reçues sont toutes revalidées.
+const FRIENDS_MAX = 150; // parties gardées (les plus récentes)
+let pidCache = null, memFriends = {};
+
+// identifiant de joueur propre à ce navigateur (suit le joueur même s'il change de pseudo)
+function myPid() {
+  if (pidCache) return pidCache;
+  try { pidCache = localStorage.getItem('tron-pid'); } catch (e) {}
+  if (!/^[a-z0-9]{10}$/.test(pidCache || '')) {
+    pidCache = Array.from({ length: 10 }, () => 'abcdefghijklmnopqrstuvwxyz0123456789'[(Math.random() * 36) | 0]).join('');
+    try { localStorage.setItem('tron-pid', pidCache); } catch (e) {}
+  }
+  return pidCache;
+}
+function validPid(p) { return typeof p === 'string' && /^[a-z0-9]{10}(-2)?$/.test(p); }
+
+function loadFriends() {
+  try {
+    const saved = JSON.parse(localStorage.getItem('tron-friends'));
+    if (saved && typeof saved === 'object') return saved;
+  } catch (e) {}
+  return { ...memFriends };
+}
+function saveFriends(matches) {
+  // on ne garde que les plus récentes
+  const kept = Object.values(matches).sort((a, b) => b.date - a.date).slice(0, FRIENDS_MAX);
+  const out = Object.fromEntries(kept.map(m => [m.id, m]));
+  memFriends = out;
+  try { localStorage.setItem('tron-friends', JSON.stringify(out)); } catch (e) {}
+}
+
+// une partie reçue d'un autre joueur : on vérifie chaque champ, sinon on l'ignore
+function cleanMatch(m) {
+  if (!m || typeof m !== 'object') return null;
+  if (typeof m.id !== 'string' || !/^[A-Za-z0-9]{12}$/.test(m.id)) return null;
+  if (!Number.isFinite(m.date) || m.date < 1.7e12 || m.date > Date.now() + 864e5) return null;
+  if (m.type !== 'partie' && m.type !== 'tournoi') return null;
+  // une partie en ligne compte au moins 2 joueurs humains, tous différents
+  if (!Array.isArray(m.players) || m.players.length < 2 || m.players.length > 4) return null;
+  if (new Set(m.players.map(p => p && p.pid)).size !== m.players.length) return null;
+  const players = [];
+  for (const p of m.players) {
+    if (!p || !validPid(p.pid)) return null;
+    const name = cleanPseudo(p.name);
+    if (!name || !Number.isInteger(p.place) || p.place < 1 || p.place > 4) return null;
+    const points = Number.isInteger(p.points) && p.points >= 0 && p.points <= 100 ? p.points : 0;
+    players.push({ pid: p.pid, name, place: p.place, points });
+  }
+  return { id: m.id, date: m.date, type: m.type, players };
+}
+
+function mergeMatches(list) {
+  if (!Array.isArray(list)) return 0;
+  const matches = loadFriends();
+  let added = 0;
+  for (const raw of list.slice(0, FRIENDS_MAX)) {
+    const m = cleanMatch(raw);
+    if (m && !matches[m.id]) { matches[m.id] = m; added++; }
+  }
+  if (added) saveFriends(matches);
+  return added;
+}
+
+function matchList() { return Object.values(loadFriends()).sort((a, b) => b.date - a.date).slice(0, FRIENDS_MAX); }
+
+// côté hôte : à la fin d'une partie ou d'un tournoi en ligne, on enregistre le résultat et on l'envoie à tous
+// entries : [{ slot, place, points }] pour chaque moto
+function hostRecordResult(type, entries) {
+  if (!net || net.role !== 'host' || !net.pids) return;
+  const players = entries
+    .filter(e => net.pids[e.slot] && net.names[e.slot])
+    .map(e => ({ pid: net.pids[e.slot], name: net.names[e.slot], place: e.place, points: e.points || 0 }));
+  if (players.length < 2) return; // il faut au moins deux joueurs humains
+  const match = {
+    id: Array.from({ length: 12 }, () => CODE_CHARS[(Math.random() * CODE_CHARS.length) | 0]).join(''),
+    date: Date.now(), type, players,
+  };
+  mergeMatches([match]);
+
+  // serveur de classement : l'hôte n'envoie que l'identifiant de la partie ; chacun calcule les places
+  // de son côté (voir serverPayload), sinon un hôte tricheur pourrait faire confirmer un faux résultat
+  for (const g of net.guests) if (g.conn.open) g.conn.send({ t: 'result', match, server: net.server ? { matchId: match.id, type } : null });
+  if (net.server) submitServerResult(net.server, serverPayload(match.id, type));
+}
+
+// places de chaque moto, calculées à partir de ce que CET écran a vu de la partie
+function resultEntries(type) {
+  if (type === 'tournoi') return ranking().map((r, i) => ({ slot: r.id, place: i + 1, points: r.points }));
+  return scores.map((s, slot) => ({ slot, place: 1 + scores.filter(o => o > s).length, points: 0 }));
+}
+
+function serverPayload(matchId, type) {
+  const players = resultEntries(type)
+    .filter(e => net.sids && net.sids[e.slot])
+    .map(e => ({ playerId: net.sids[e.slot], place: e.place, points: e.points }));
+  return { matchId, type, players };
+}
+
+// statistiques par joueur, calculées à partir de l'historique
+function friendsRanking() {
+  const by = {};
+  for (const m of Object.values(loadFriends()).sort((a, b) => a.date - b.date)) {
+    for (const p of m.players) {
+      const r = by[p.pid] || (by[p.pid] = { pid: p.pid, name: p.name, games: 0, wins: 0, points: 0, last: 0 });
+      r.name = p.name; // le pseudo le plus récent
+      r.games++;
+      if (p.place === 1) r.wins++;
+      if (m.type === 'tournoi') r.points += p.points;
+      r.last = m.date;
+    }
+  }
+  return Object.values(by).sort((a, b) =>
+    b.wins - a.wins || b.wins / b.games - a.wins / a.games || b.points - a.points || b.games - a.games);
+}
+
+let friendsFrom = 'menu', lbTab = 'local';
+function openFriends() {
+  friendsFrom = state === 'online' ? 'online' : 'menu'; // l'état du jeu ne change pas (le salon reste ouvert)
+  showLbTab(lbTab);
+  show('friends');
+}
+
+function showLbTab(tab) {
+  lbTab = tab;
+  el('lbTabLocal').classList.toggle('sel', tab === 'local');
+  el('lbTabServer').classList.toggle('sel', tab === 'server');
+  el('lbServerRow').classList.toggle('hidden', tab !== 'server');
+  el('friendsClear').classList.toggle('hidden', tab !== 'local');
+  el('lbSub').textContent = tab === 'local' ? 'ENTRE AMIS' : 'SERVEUR EN LIGNE';
+  if (tab === 'server') return renderServerBoard();
+  renderLocalBoard();
+}
+
+function renderLocalBoard() {
+  const rows = friendsRanking();
+  const me = myPid();
+  el('friendsTable').innerHTML = rows.length
+    ? '<tr><th>#</th><th style="text-align:left">PILOTE</th><th>PARTIES</th><th>VICT.</th><th>%</th><th>PTS TOURNOI</th><th>DERNIERE</th></tr>' +
+      rows.map((r, i) => `<tr class="${r.pid === me || r.pid === me + '-2' ? 'new' : i === 0 ? 'first' : ''}">
+        <td>${i + 1}</td>
+        <td class="who" style="--c:${RIDERS[i % 4].color}">${escapeHtml(r.name)}${r.pid === me || r.pid === me + '-2' ? ' (VOUS)' : ''}</td>
+        <td>${r.games}</td><td class="pts">${r.wins}</td><td>${Math.round(r.wins / r.games * 100)}%</td>
+        <td>${r.points}</td><td>${new Date(r.last).toLocaleDateString('fr-FR')}</td></tr>`).join('')
+    : '<tr><td>Aucune partie en ligne enregistrée pour le moment</td></tr>';
+  el('friendsInfo').textContent = `${Object.keys(loadFriends()).length} partie(s) en mémoire - ` +
+    'le classement se complète automatiquement quand vous jouez ensemble en ligne';
+  el('friendsClear').textContent = "EFFACER L'HISTORIQUE";
+}
+
+function closeFriends() { show(friendsFrom); }
+
+document.querySelectorAll('.openFriends').forEach(b => b.addEventListener('click', openFriends));
+el('friendsBack').addEventListener('click', closeFriends);
+el('friendsClear').addEventListener('click', () => {
+  const b = el('friendsClear');
+  if (b.textContent !== 'CONFIRMER ?') { b.textContent = 'CONFIRMER ?'; return; } // double clic pour éviter les erreurs
+  memFriends = {};
+  try { localStorage.removeItem('tron-friends'); } catch (e) {}
+  renderLocalBoard();
+});
+
+// ---------- Serveur de classement (Node/Express, dossier server/) ----------
+// Les comptes sont propres à chaque serveur : { "http://...": { id, token, pseudo } }
+// adresse du serveur : injectée par config.js une fois le jeu en ligne, sinon le serveur local
+const LB_DEFAULT = normalizeUrl(window.TRON_SERVER) || 'http://localhost:3000';
+const LB_WAKE = 70000; // un serveur gratuit endormi peut mettre jusqu'à 1 minute à répondre
+let memAccounts = {}, memServer = null;
+
+function normalizeUrl(u) {
+  const s = String(u || '').trim().replace(/\/+$/, '');
+  return /^https?:\/\/[a-z0-9.-]+(:\d{1,5})?(\/[\w./-]*)?$/i.test(s) ? s : null;
+}
+function lbServer() {
+  let s = memServer;
+  try { s = localStorage.getItem('tron-server') || s; } catch (e) {}
+  return normalizeUrl(s) || LB_DEFAULT;
+}
+function loadAccounts() {
+  try { const a = JSON.parse(localStorage.getItem('tron-accounts')); if (a && typeof a === 'object') return a; } catch (e) {}
+  return { ...memAccounts };
+}
+function saveAccount(base, acc) {
+  const all = loadAccounts();
+  all[base] = acc;
+  memAccounts = all;
+  try { localStorage.setItem('tron-accounts', JSON.stringify(all)); } catch (e) {}
+}
+
+async function lbApi(base, path, { method = 'GET', body, token, timeout = 8000 } = {}) {
+  const res = await fetch(base + '/api' + path, {
+    method,
+    headers: { ...(body ? { 'Content-Type': 'application/json' } : {}), ...(token ? { Authorization: 'Bearer ' + token } : {}) },
+    body: body ? JSON.stringify(body) : undefined,
+    signal: AbortSignal.timeout(timeout),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok && res.status !== 202) throw new Error(data.error || 'Erreur ' + res.status);
+  return data;
+}
+
+// crée le compte sur ce serveur si besoin, et garde le pseudo à jour ; renvoie l'identifiant public
+async function ensureAccount(base) {
+  const pseudo = myPseudo();
+  let acc = loadAccounts()[base];
+  if (acc && /^[a-z0-9]{12}$/.test(acc.id || '') && /^[a-f0-9]{64}$/.test(acc.token || '')) {
+    // vérifie que le compte existe toujours (et met le pseudo à jour) ; sinon on se réinscrit
+    try {
+      await lbApi(base, '/players/me', { method: 'PUT', body: { pseudo }, token: acc.token, timeout: LB_WAKE });
+      acc.pseudo = pseudo;
+      saveAccount(base, acc);
+      return acc.id;
+    } catch (e) {
+      if (!/Jeton/.test(e.message)) throw e; // serveur injoignable : on s'arrête là
+    }
+  }
+  const r = await lbApi(base, '/players', { method: 'POST', body: { pseudo }, timeout: LB_WAKE });
+  acc = { id: r.id, token: r.token, pseudo: r.pseudo };
+  saveAccount(base, acc);
+  return acc.id;
+}
+
+// chaque joueur envoie le résultat avec SON jeton : le serveur ne valide que si la majorité est d'accord
+async function submitServerResult(base, result) {
+  const acc = loadAccounts()[base];
+  if (!acc || !result.players.some(p => p.playerId === acc.id)) return;
+  try {
+    const r = await lbApi(base, '/results', { method: 'POST', body: result, token: acc.token, timeout: LB_WAKE });
+    console.info('Classement en ligne :', r.status === 'confirmed' ? 'partie validée' : `en attente (${r.confirmations}/${r.needed})`);
+  } catch (e) {
+    console.warn('Classement en ligne indisponible :', e.message);
+  }
+}
+
+let lbReq = 0; // numéro de la dernière demande : les réponses plus anciennes sont ignorées
+async function renderServerBoard() {
+  const base = lbServer();
+  const req = ++lbReq;
+  el('lbUrl').value = base;
+  el('friendsTable').innerHTML = "<tr><td>Chargement... (un serveur gratuit endormi peut mettre jusqu'à 1 minute à se réveiller)</td></tr>";
+  el('friendsInfo').textContent = '';
+  try {
+    const rows = await lbApi(base, '/leaderboard', { timeout: LB_WAKE });
+    if (lbTab !== 'server' || req !== lbReq) return;
+    const me = (loadAccounts()[base] || {}).id;
+    el('friendsTable').innerHTML = rows.length
+      ? '<tr><th>#</th><th style="text-align:left">PILOTE</th><th>PARTIES</th><th>VICT.</th><th>%</th><th>PTS TOURNOI</th><th>DERNIERE</th></tr>' +
+        rows.map((r, i) => `<tr class="${r.id === me ? 'new' : i === 0 ? 'first' : ''}">
+          <td>${i + 1}</td>
+          <td class="who" style="--c:${RIDERS[i % 4].color}">${escapeHtml(cleanPseudo(r.pseudo))}${r.id === me ? ' (VOUS)' : ''}</td>
+          <td>${Number(r.games) | 0}</td><td class="pts">${Number(r.wins) | 0}</td>
+          <td>${r.games ? Math.round(r.wins / r.games * 100) : 0}%</td><td>${Number(r.points) | 0}</td>
+          <td>${escapeHtml(new Date(Number(r.last)).toLocaleDateString('fr-FR'))}</td></tr>`).join('')
+      : '<tr><td>Aucune partie validée sur ce serveur pour le moment</td></tr>';
+    el('friendsInfo').textContent = 'Serveur connecté - une partie compte quand la majorité des joueurs a confirmé le même résultat';
+  } catch (e) {
+    if (lbTab !== 'server' || req !== lbReq) return;
+    el('friendsTable').innerHTML = '<tr><td>Serveur injoignable</td></tr>';
+    el('friendsInfo').textContent = `Impossible de joindre ${base} (${e.message}). Lance le serveur avec "npm start" dans le dossier server.`;
+  }
+}
+
+el('lbTabLocal').addEventListener('click', () => showLbTab('local'));
+el('lbTabServer').addEventListener('click', () => showLbTab('server'));
+el('lbSave').addEventListener('click', () => {
+  const url = normalizeUrl(el('lbUrl').value);
+  if (!url) { el('friendsInfo').textContent = 'Adresse invalide (exemple : http://localhost:3000)'; return; }
+  memServer = url;
+  try { localStorage.setItem('tron-server', url); } catch (e) {}
+  renderServerBoard();
+});
+el('lbUrl').addEventListener('keydown', e => { if (e.key === 'Enter') el('lbSave').click(); });
+
+// ---------- Mini-carte (vue poursuite) ----------
+const mini = document.getElementById('minimap');
+const mctx = mini.getContext('2d');
+let minimapOn = true, miniW = 0, miniH = 0;
+
+function resizeMinimap() {
+  miniW = Math.max(140, Math.round(W * 0.22));
+  miniH = Math.round(miniW * ROWS / COLS);
+  const dpr = window.devicePixelRatio || 1;
+  mini.width = miniW * dpr; mini.height = miniH * dpr;
+  mini.style.width = miniW + 'px'; mini.style.height = miniH + 'px';
+  mctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+}
+
+function drawMinimap() {
+  const show = minimapOn && view === 'chase' && three && players.length > 0 && state !== 'menu' && state !== 'editor';
+  mini.style.display = show ? 'block' : 'none';
+  if (!show) return;
+  // à deux joueurs, la carte se place au milieu, sur la séparation de l'écran partagé
+  mini.classList.toggle('center', localHumans().length === 2);
+
+  const s = miniW / COLS;
+  mctx.clearRect(0, 0, miniW, miniH);
+  mctx.fillStyle = 'rgba(3,4,10,0.75)';
+  mctx.fillRect(0, 0, miniW, miniH);
+
+  // murs
+  mctx.lineJoin = 'miter';
+  for (const p of players) {
+    if (p.fade <= 0) continue;
+    const pts = trailPoints(p), h = headCell(p);
+    mctx.globalAlpha = p.alive ? 0.9 : p.fade * 0.6;
+    mctx.strokeStyle = p.color;
+    mctx.lineWidth = Math.max(1.5, s * 0.8);
+    mctx.beginPath();
+    mctx.moveTo(pts[0].x * s, pts[0].y * s);
+    for (let i = 1; i < pts.length; i++) mctx.lineTo(pts[i].x * s, pts[i].y * s);
+    mctx.lineTo(h.x * s, h.y * s);
+    mctx.stroke();
+  }
+  mctx.globalAlpha = 1;
+
+  // obstacles du circuit
+  mctx.fillStyle = 'rgba(190,230,255,0.55)';
+  for (const i of activeCircuitCells()) mctx.fillRect((i % COLS) * s, ((i / COLS) | 0) * s, s + 0.5, s + 0.5);
+
+  // bonus
+  for (const b of bonuses) {
+    if (!bonusVisible(b)) continue;
+    mctx.fillStyle = BONUS_TYPES[b.type].color;
+    mctx.fillRect((b.x + 0.5) * s - 2.5, (b.y + 0.5) * s - 2.5, 5, 5);
+  }
+
+  // motos : les joueurs humains ont une flèche qui indique leur direction
+  for (const p of players) {
+    if (!p.alive) continue;
+    const h = headCell(p), x = h.x * s, y = h.y * s;
+    mctx.fillStyle = p.color;
+    if (p.ai) {
+      mctx.beginPath(); mctx.arc(x, y, 2.5, 0, Math.PI * 2); mctx.fill();
+    } else {
+      mctx.save();
+      mctx.translate(x, y);
+      mctx.rotate(ANGLES[p.dir]);
+      mctx.shadowColor = p.color; mctx.shadowBlur = 6;
+      mctx.beginPath(); mctx.moveTo(6, 0); mctx.lineTo(-4, -4); mctx.lineTo(-2, 0); mctx.lineTo(-4, 4); mctx.closePath();
+      mctx.fill();
+      mctx.restore();
+    }
+  }
+}
+
+// ---------- Boucle ----------
+let last = performance.now(), frameDt = 0;
+function frame(now) {
+  const dt = Math.min(0.05, (now - last) / 1000);
+  frameDt = dt;
+  last = now;
+  pollGamepads();
+  if (state !== 'pause') update(dt);
+  updateEngines();
+  netTick(dt);
+  render();
+  updateBoostBars();
+  drawMinimap();
+  requestAnimationFrame(frame);
+}
+refreshCircuit();
+resize();
+applyView();
+updatePadStatus();
+updateRecordLine();
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>

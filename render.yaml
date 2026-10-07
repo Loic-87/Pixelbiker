@@ -1,0 +1,30 @@
+# Mise en ligne sur Render (Blueprint) : le serveur de classement + le jeu.
+# Render lit ce fichier depuis le dépôt GitHub ; la base PostgreSQL est chez Neon (variable DATABASE_URL).
+services:
+  # API du classement (Node/Express). Offre gratuite : s'endort après 15 min sans visite.
+  - type: web
+    name: tron-classement
+    runtime: node
+    plan: free
+    rootDir: server
+    buildCommand: npm ci --omit=dev
+    startCommand: npm start
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: DATABASE_URL
+        sync: false # à coller depuis Neon lors de la création (jamais dans le dépôt)
+
+  # Le jeu (site statique gratuit, ne s'endort pas)
+  - type: web
+    name: tron
+    runtime: static
+    buildCommand: mkdir -p dist && cp index.html dist/ && echo "window.TRON_SERVER = 'https://$TRON_SERVER_HOST';" > dist/config.js
+    staticPublishPath: dist
+    envVars:
+      - key: TRON_SERVER_HOST
+        fromService:
+          type: web
+          name: tron-classement
+          property: host
