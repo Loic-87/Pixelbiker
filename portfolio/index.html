@@ -1,0 +1,260 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TRON Light Cycles - Projet</title>
+<meta name="description" content="Jeu de motos de lumière façon Tron dans le navigateur : 3D, IA, multijoueur en ligne et classement avec anti-triche.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;900&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #03050b; --panel: #070c18; --line: rgba(25,230,255,.22);
+    --cyan: #19e6ff; --orange: #ff8a1f; --magenta: #ff3fd8; --green: #a8ff3a;
+    --text: #d9f3ff; --muted: #8aa7b8;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html { scroll-behavior: smooth; }
+  body {
+    background: var(--bg); color: var(--text);
+    font: 16px/1.65 Inter, system-ui, sans-serif;
+    background-image:
+      linear-gradient(rgba(25,230,255,.05) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(25,230,255,.05) 1px, transparent 1px);
+    background-size: 48px 48px;
+  }
+  img { max-width: 100%; display: block; }
+  a { color: var(--cyan); }
+  .wrap { max-width: 1080px; margin: 0 auto; padding: 0 20px; }
+  h1, h2, h3, .tag, .btn { font-family: Orbitron, system-ui, sans-serif; letter-spacing: .08em; }
+  h2 { font-size: clamp(20px, 3vw, 28px); color: #effcff; margin-bottom: 18px; text-shadow: 0 0 14px rgba(25,230,255,.45); }
+  section { padding: 56px 0; border-top: 1px solid var(--line); }
+
+  /* En-tête */
+  header { padding: 72px 0 40px; text-align: center; }
+  .tag { display: inline-block; font-size: 11px; letter-spacing: .35em; color: var(--cyan); margin-bottom: 14px; }
+  h1 {
+    font-size: clamp(40px, 9vw, 88px); font-weight: 900; letter-spacing: .18em; line-height: 1.05;
+    color: #effcff; text-shadow: 0 0 6px #fff, 0 0 22px var(--cyan), 0 0 60px var(--cyan);
+  }
+  .subtitle { margin: 16px auto 28px; max-width: 640px; color: var(--muted); font-size: 18px; }
+  .actions { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; }
+  .btn {
+    display: inline-block; padding: 12px 22px; font-size: 12px; text-decoration: none; letter-spacing: .2em;
+    border: 1px solid var(--cyan); color: var(--cyan); box-shadow: 0 0 14px rgba(25,230,255,.25);
+    transition: background .15s, color .15s;
+  }
+  .btn:hover, .btn:focus-visible { background: var(--cyan); color: var(--bg); outline: none; }
+  .btn.alt { border-color: var(--orange); color: var(--orange); box-shadow: 0 0 14px rgba(255,138,31,.25); }
+  .btn.alt:hover, .btn.alt:focus-visible { background: var(--orange); color: var(--bg); }
+  .cover { width: 100%; height: auto; margin-top: 40px; border: 1px solid var(--line); box-shadow: 0 0 50px rgba(25,230,255,.18); }
+
+  /* Chiffres clés */
+  .facts { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-top: 28px; }
+  .fact { background: var(--panel); border: 1px solid var(--line); padding: 16px; text-align: center; }
+  .fact b { display: block; font-family: Orbitron, sans-serif; font-size: 22px; color: var(--c, var(--cyan)); }
+  .fact span { font-size: 13px; color: var(--muted); }
+
+  /* Fonctionnalités */
+  .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-top: 2px solid var(--c, var(--cyan)); padding: 18px; }
+  .card h3 { font-size: 13px; color: var(--c, var(--cyan)); margin-bottom: 8px; letter-spacing: .12em; }
+  .card p { font-size: 14.5px; color: var(--text); }
+
+  /* Galerie */
+  .gallery { display: grid; grid-template-columns: repeat(2, 1fr); gap: 16px; }
+  figure { background: var(--panel); border: 1px solid var(--line); }
+  figure button { all: unset; cursor: zoom-in; display: block; }
+  figure img { width: 100%; height: auto; }
+  figure button:focus-visible { outline: 2px solid var(--cyan); }
+  figcaption { padding: 10px 14px; font-size: 13.5px; color: var(--muted); }
+  figcaption b { color: var(--text); font-weight: 600; }
+
+  /* Technologies */
+  .stack { display: flex; flex-wrap: wrap; gap: 8px; }
+  .stack span { border: 1px solid var(--line); background: var(--panel); padding: 6px 12px; font-size: 13.5px; }
+  .stack span b { color: var(--cyan); font-weight: 600; }
+
+  /* Défis */
+  .challenge { display: grid; grid-template-columns: 220px 1fr; gap: 20px; padding: 18px 0; border-bottom: 1px dashed var(--line); }
+  .challenge:last-child { border-bottom: 0; }
+  .challenge h3 { font-size: 13px; color: var(--c, var(--cyan)); letter-spacing: .1em; }
+  .challenge p + p { margin-top: 8px; }
+  .challenge .how { color: var(--muted); font-size: 14.5px; }
+
+  .note { background: var(--panel); border: 1px solid var(--line); border-left: 3px solid var(--magenta); padding: 16px 18px; color: var(--text); }
+  footer { padding: 40px 0 60px; text-align: center; color: var(--muted); font-size: 13px; border-top: 1px solid var(--line); }
+
+  /* Agrandissement des captures */
+  dialog { border: 1px solid var(--cyan); background: var(--bg); padding: 0; max-width: 96vw; box-shadow: 0 0 60px rgba(25,230,255,.3); }
+  dialog::backdrop { background: rgba(0,0,0,.8); }
+  dialog img { max-height: 86vh; }
+  dialog p { padding: 10px 14px; color: var(--muted); font-size: 14px; }
+
+  @media (max-width: 820px) {
+    .grid { grid-template-columns: 1fr 1fr; }
+    .facts { grid-template-columns: 1fr 1fr; }
+    .challenge { grid-template-columns: 1fr; gap: 6px; }
+  }
+  @media (max-width: 560px) {
+    .grid, .gallery { grid-template-columns: 1fr; }
+    header { padding-top: 48px; }
+  }
+</style>
+</head>
+<body>
+
+<header class="wrap">
+  <span class="tag">PROJET PERSONNEL - JEU WEB</span>
+  <h1>TRON</h1>
+  <p class="subtitle">
+    Un jeu de motos de lumière inspiré du film, jouable dans le navigateur : vue 3D, IA,
+    multijoueur en ligne entre amis et classement avec protection anti-triche.
+  </p>
+  <div class="actions">
+    <!-- A remplacer par l'adresse du jeu une fois mis en ligne sur Render -->
+    <a class="btn" href="#demo">JOUER</a>
+    <!-- A remplacer par l'adresse du dépôt GitHub (à rendre public pour les recruteurs) -->
+    <a class="btn alt" href="#code">VOIR LE CODE</a>
+  </div>
+  <img class="cover" src="images/02-vue-3d.jpg" alt="Course à quatre motos en vue 3D, avec des murs de lumière colorés, des piliers et des bonus" width="800" height="500">
+  <div class="facts">
+    <div class="fact"><b>3</b><span>vues de jeu</span></div>
+    <div class="fact" style="--c:var(--orange)"><b>4</b><span>pilotes en ligne</span></div>
+    <div class="fact" style="--c:var(--magenta)"><b>0</b><span>framework côté jeu</span></div>
+    <div class="fact" style="--c:var(--green)"><b>100 %</b><span>sons générés en direct</span></div>
+  </div>
+</header>
+
+<main>
+  <section>
+    <div class="wrap">
+      <h2>LE PROJET</h2>
+      <p>
+        Chaque moto laisse derrière elle un mur de lumière : le dernier pilote qui ne s'écrase pas
+        gagne la manche. Le jeu tient dans un seul fichier HTML, en JavaScript sans framework,
+        avec un rendu 2D (Canvas), un rendu 3D (Three.js), des sons synthétisés en direct et
+        un mode multijoueur en ligne entre navigateurs. Un petit serveur Node/Express gère le
+        classement en ligne.
+      </p>
+    </div>
+  </section>
+
+  <section>
+    <div class="wrap">
+      <h2>FONCTIONNALITES</h2>
+      <div class="grid">
+        <div class="card"><h3>3 VUES</h3><p>Vue de dessus en 2D, vue 3D inclinée façon film, et caméra de poursuite derrière la moto avec mini-carte. On change à tout moment.</p></div>
+        <div class="card" style="--c:var(--orange)"><h3>IA</h3><p>Trois niveaux de difficulté. L'IA mesure l'espace libre devant chaque direction (parcours en largeur) et va chercher les bonus quand elle a de la place.</p></div>
+        <div class="card" style="--c:var(--magenta)"><h3>BONUS ET LEGACY</h3><p>Turbo, fantôme, ralenti, bouclier. Mode Legacy où les murs s'effacent au bout de quelques secondes, comme dans le film.</p></div>
+        <div class="card" style="--c:var(--green)"><h3>TOURNOI</h3><p>Cinq manches aux règles différentes, points selon l'ordre d'élimination, finale à points doubles et tableau des records.</p></div>
+        <div class="card"><h3>EDITEUR DE CIRCUITS</h3><p>Pinceau, gomme, rectangle et symétrie pour dessiner des obstacles, avec zones de départ protégées et test immédiat.</p></div>
+        <div class="card" style="--c:var(--orange)"><h3>MANETTE ET SON</h3><p>Manettes Xbox / PlayStation avec vibrations. Musique synthwave et moteurs générés en direct, avec effet Doppler.</p></div>
+        <div class="card" style="--c:var(--magenta)"><h3>MULTIJOUEUR EN LIGNE</h3><p>Connexion directe entre navigateurs (WebRTC) avec un code à 5 caractères, jusqu'à 4 pilotes, écran partagé, chat et messages rapides.</p></div>
+        <div class="card" style="--c:var(--green)"><h3>CLASSEMENT EN LIGNE</h3><p>API Node/Express et base PostgreSQL. Une partie ne compte que si la majorité des joueurs confirme le même résultat.</p></div>
+        <div class="card"><h3>SECURITE</h3><p>Pseudos et messages filtrés et échappés, jetons secrets stockés sous forme d'empreinte, limite de requêtes côté serveur.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <div class="wrap">
+      <h2>CAPTURES</h2>
+      <div class="gallery">
+        <figure><button type="button" data-full="images/03-vue-poursuite.jpg"><img src="images/03-vue-poursuite.jpg" alt="Vue de poursuite derrière la moto cyan, avec la mini-carte en bas à gauche" loading="lazy" width="800" height="500"></button><figcaption><b>Vue poursuite</b> - caméra derrière la moto et mini-carte de l'arène</figcaption></figure>
+        <figure><button type="button" data-full="images/04-vue-2d-legacy.jpg"><img src="images/04-vue-2d-legacy.jpg" alt="Vue de dessus sur un circuit avec obstacles, murs qui s'effacent et bonus" loading="lazy" width="800" height="500"></button><figcaption><b>Vue 2D, mode Legacy</b> - circuit à obstacles, bonus et message rapide</figcaption></figure>
+        <figure><button type="button" data-full="images/05-editeur.jpg"><img src="images/05-editeur.jpg" alt="Éditeur de circuits avec outils, symétrie quatre coins et zones de départ colorées" loading="lazy" width="800" height="500"></button><figcaption><b>Editeur de circuits</b> - symétrie quatre coins et zones de départ protégées</figcaption></figure>
+        <figure><button type="button" data-full="images/06-tournoi.jpg"><img src="images/06-tournoi.jpg" alt="Classement du tournoi après la deuxième manche" loading="lazy" width="800" height="500"></button><figcaption><b>Tournoi</b> - classement entre deux manches</figcaption></figure>
+        <figure><button type="button" data-full="images/07-en-ligne.jpg"><img src="images/07-en-ligne.jpg" alt="Salon en ligne avec le code de la partie, la liste des joueurs et le chat" loading="lazy" width="800" height="500"></button><figcaption><b>Salon en ligne</b> - code de partie, pseudos et chat</figcaption></figure>
+        <figure><button type="button" data-full="images/01-menu.jpg"><img src="images/01-menu.jpg" alt="Menu principal du jeu avec les modes de jeu et les options" loading="lazy" width="800" height="500"></button><figcaption><b>Menu</b> - modes de jeu, circuits, IA, vues et bonus</figcaption></figure>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <div class="wrap">
+      <h2>TECHNOLOGIES</h2>
+      <div class="stack">
+        <span><b>JavaScript</b> sans framework</span>
+        <span><b>Canvas 2D</b></span>
+        <span><b>Three.js</b> (3D, halo néon)</span>
+        <span><b>Web Audio API</b></span>
+        <span><b>Gamepad API</b></span>
+        <span><b>WebRTC</b> via PeerJS</span>
+        <span><b>Node.js</b> + <b>Express</b></span>
+        <span><b>PostgreSQL</b> (Neon) / <b>SQLite</b> en local</span>
+        <span><b>Render</b> (hébergement)</span>
+        <span><b>Git</b></span>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <div class="wrap">
+      <h2>DEFIS TECHNIQUES</h2>
+      <div class="challenge">
+        <h3>JOUER EN LIGNE SANS SERVEUR DE JEU</h3>
+        <div>
+          <p>Les navigateurs se connectent directement entre eux. Il fallait que tout le monde voie exactement la même partie.</p>
+          <p class="how">L'hôte calcule toute la partie et envoie l'état 30 fois par seconde ; les invités n'envoient que leurs commandes. Entre deux paquets, les motos continuent sur leur lancée pour que l'affichage reste fluide.</p>
+        </div>
+      </div>
+      <div class="challenge" style="--c:var(--orange)">
+        <h3>UN CLASSEMENT QU'ON NE PEUT PAS TRUQUER SEUL</h3>
+        <div>
+          <p>C'est l'ordinateur de l'hôte qui calcule la partie : un serveur qui le croirait sur parole serait facile à tromper.</p>
+          <p class="how">Chaque joueur recalcule les places à partir de ce qu'il a vu et envoie sa version avec son propre jeton. Le serveur ne valide une partie que si la majorité des joueurs envoie le même résultat.</p>
+        </div>
+      </div>
+      <div class="challenge" style="--c:var(--magenta)">
+        <h3>TEXTES ENVOYES PAR LES JOUEURS</h3>
+        <div>
+          <p>Pseudos, chat et historique venant d'autres joueurs ne doivent jamais pouvoir injecter du code dans la page.</p>
+          <p class="how">Liste blanche de caractères pour les pseudos, chat inséré en texte brut, échappement systématique, et revalidation de chaque donnée reçue, aussi bien côté navigateur que côté serveur.</p>
+        </div>
+      </div>
+      <div class="challenge" style="--c:var(--green)">
+        <h3>UNE IA QUI NE S'ENFERME PAS</h3>
+        <div>
+          <p>Aller tout droit ne suffit pas : une IA naïve se piège elle-même dans ses propres murs.</p>
+          <p class="how">Pour chaque direction possible, l'IA compte l'espace libre accessible (parcours en largeur limité selon la difficulté), évite la case où va arriver un adversaire, et garde un peu d'aléatoire pour rester imprévisible.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <div class="wrap">
+      <h2>DEMARCHE</h2>
+      <p class="note">
+        Projet personnel mené avec un assistant de code IA (Claude Code) : j'ai imaginé le jeu,
+        décidé de chaque fonctionnalité et fait les choix de conception (hébergement, anti-triche,
+        multijoueur) ; le code a été écrit et testé avec l'aide de l'IA, étape par étape.
+      </p>
+    </div>
+  </section>
+</main>
+
+<footer>
+  TRON Light Cycles - projet personnel - Loic
+</footer>
+
+<dialog id="viewer" aria-label="Capture agrandie">
+  <img alt="">
+  <p></p>
+</dialog>
+
+<script>
+  // clic sur une capture : affichage en grand (Echap ou clic pour fermer)
+  const viewer = document.getElementById('viewer');
+  document.querySelectorAll('[data-full]').forEach(btn => btn.addEventListener('click', () => {
+    const img = btn.querySelector('img');
+    viewer.querySelector('img').src = btn.dataset.full;
+    viewer.querySelector('img').alt = img.alt;
+    viewer.querySelector('p').textContent = btn.closest('figure').querySelector('figcaption').textContent;
+    viewer.showModal();
+  }));
+  viewer.addEventListener('click', () => viewer.close());
+</script>
+</body>
+</html>
