@@ -2627,7 +2627,7 @@ function displayName(p) { return (net && net.names && net.names[p.id]) || p.name
 function openOnline() {
   netLeave();
   // réveille le serveur de classement en avance (un serveur gratuit s'endort quand personne ne joue)
-  fetch(lbServer() + '/api/health', { signal: AbortSignal.timeout(LB_WAKE) }).catch(() => {});
+  if (LB_ENABLED) fetch(lbServer() + '/api/health', { signal: AbortSignal.timeout(LB_WAKE) }).catch(() => {});
   state = 'online';
   show('online');
   el('onChoice').classList.remove('hidden');
@@ -2764,7 +2764,7 @@ function hostCreate() {
     el('onCodeShow').textContent = code;
     // serveur de classement de l'hôte : il fait foi pour toute la partie
     const base = lbServer();
-    ensureAccount(base).then(id => {
+    if (LB_ENABLED) ensureAccount(base).then(id => {
       if (!net || net.role !== 'host') return;
       net.server = base; net.sid = id;
       renderLobby(); broadcastLobby();
@@ -3011,7 +3011,7 @@ function guestReceive(msg) {
   }
   if (msg.t === 'lobby') {
     const url = normalizeUrl(msg.server);
-    if (url && url !== net.server) {
+    if (LB_ENABLED && url && url !== net.server) {
       net.server = url;
       ensureAccount(url).then(id => { if (net && net.server === url) netSend({ t: 'sid', id }); }).catch(() => {});
     }
@@ -3343,6 +3343,8 @@ el('friendsClear').addEventListener('click', () => {
 // adresse du serveur : injectée par config.js une fois le jeu en ligne, sinon le serveur local
 const LB_DEFAULT = normalizeUrl(window.TRON_SERVER) || 'http://localhost:3000';
 const LB_WAKE = 70000; // un serveur gratuit endormi peut mettre jusqu'à 1 minute à répondre
+// version de démo sans serveur de classement (config.js : window.TRON_NO_SERVER = true)
+const LB_ENABLED = !window.TRON_NO_SERVER;
 let memAccounts = {}, memServer = null;
 
 function normalizeUrl(u) {
@@ -3412,6 +3414,12 @@ async function submitServerResult(base, result) {
 
 let lbReq = 0; // numéro de la dernière demande : les réponses plus anciennes sont ignorées
 async function renderServerBoard() {
+  if (!LB_ENABLED) {
+    el('lbServerRow').classList.add('hidden');
+    el('friendsTable').innerHTML = "<tr><td>Le classement en ligne n'est pas disponible dans cette démo</td></tr>";
+    el('friendsInfo').textContent = 'Le serveur de classement (Node/Express + PostgreSQL) sera mis en ligne prochainement.';
+    return;
+  }
   const base = lbServer();
   const req = ++lbReq;
   el('lbUrl').value = base;
