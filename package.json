@@ -1,0 +1,14 @@
+{
+  "name": "laser-riders",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "start": "node serve.js",
+    "build": "node build-demo.mjs"
+  },
+  "devDependencies": {
+    "lightningcss": "^1.33.0",
+    "rolldown": "~1.2.16"
+  }
+}

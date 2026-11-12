@@ -33,4 +33,4 @@ http.createServer((req, res) => {
     res.writeHead(200, { 'Content-Type': TYPES[path.extname(file)] || 'application/octet-stream', 'Cache-Control': 'no-cache' });
     res.end(data);
   });
-}).listen(PORT, '127.0.0.1', () => console.log(`Tron disponible sur http://localhost:${PORT}`));
+}).listen(PORT, '127.0.0.1', () => console.log(`Laser Riders disponible sur http://localhost:${PORT}`));

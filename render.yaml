@@ -3,7 +3,7 @@
 services:
   # API du classement (Node/Express). Offre gratuite : s'endort après 15 min sans visite.
   - type: web
-    name: tron-classement
+    name: laser-riders-classement
     runtime: node
     plan: free
     rootDir: server
@@ -18,7 +18,7 @@ services:
 
   # Le jeu (site statique gratuit, ne s'endort pas)
   - type: web
-    name: tron
+    name: laser-riders
     runtime: static
     buildCommand: mkdir -p dist && cp index.html dist/ && echo "window.TRON_SERVER = 'https://$TRON_SERVER_HOST';" > dist/config.js
     staticPublishPath: dist
@@ -26,5 +26,5 @@ services:
       - key: TRON_SERVER_HOST
         fromService:
           type: web
-          name: tron-classement
+          name: laser-riders-classement
           property: host

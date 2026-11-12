@@ -1,0 +1,11 @@
+# Netlify compile le jeu (JS et CSS minifiés, sans source map) et publie
+# seulement le dossier dist/ : le code source et le serveur restent privés.
+[build]
+  command = "npm run build"
+  publish = "dist"
+
+# Ancienne adresse de la démo dans le portfolio, au cas où.
+[[redirects]]
+  from = "/jeux/tron/*"
+  to = "/"
+  status = 301

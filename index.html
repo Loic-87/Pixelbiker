@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>TRON - Light Cycles</title>
+<title>Laser Riders</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;900&display=swap" rel="stylesheet">
 <style>
@@ -190,8 +190,8 @@
     <div id="bubbles"></div>
 
     <div id="menu" class="overlay">
-      <h1>TRON</h1>
-      <p class="sub">LIGHT CYCLES</p>
+      <h1>LASER</h1>
+      <p class="sub">RIDERS</p>
       <div class="btns">
         <button data-mode="solo">1 J vs 1 IA</button>
         <button data-mode="solo3">1 J vs 3 IA</button>
@@ -215,7 +215,7 @@
       </div>
       <div class="row">MURS :
         <button data-legacy="off" class="sel">CLASSIQUE</button>
-        <button data-legacy="on">LEGACY (S'EFFACENT)</button>
+        <button data-legacy="on">MIRAGE (S'EFFACENT)</button>
       </div>
       <div class="row">IA :
         <button data-diff="facile">FACILE</button>
@@ -241,7 +241,7 @@
         Bonus : T turbo - F fantôme (traverse les murs) - R ralentit les autres - B bouclier<br>
         Messages rapides : 1 GG - 2 BIEN JOUE - 3 OUPS - 4 A L'ATTAQUE (J2 : 7 8 9 0, manette : stick droit)<br>
         Manette : croix / stick diriger - A ou RT turbo - LB / RB tourner - START pause - SELECT ou Y vue<br>
-        Legacy : les murs disparaissent au bout de 4 secondes<br>
+        Mirage : les murs disparaissent au bout de 4 secondes<br>
         Partie libre : premier à 5 manches - Tournoi : 5 manches aux règles différentes, classement aux points
       </p>
     </div>
@@ -482,8 +482,8 @@ function startGame(m) {
 const TOURNEY_STAGES = [
   { name: 'CLASSIQUE',      legacy: false, bonus: false, mult: 1 },
   { name: 'BONUS',          legacy: false, bonus: true,  mult: 1 },
-  { name: 'LEGACY',         legacy: true,  bonus: false, mult: 1 },
-  { name: 'LEGACY + BONUS', legacy: true,  bonus: true,  mult: 1 },
+  { name: 'MIRAGE',         legacy: true,  bonus: false, mult: 1 },
+  { name: 'MIRAGE + BONUS', legacy: true,  bonus: true,  mult: 1 },
   { name: 'FINALE',         legacy: false, bonus: true,  mult: 2 },
 ];
 const PLACE_POINTS = [10, 6, 3, 1]; // points selon la place dans la manche (1er, 2e, 3e, 4e)
@@ -1391,7 +1391,7 @@ function syncPlayer3D(p) {
   const a = p.alive ? 1 : p.fade * (0.6 + Math.random() * 0.4);
   g.wallMat.opacity = 0.75 * a;
   g.coreMat.opacity = a;
-  // en Legacy le mur raccourcit : les segments effacés sont masqués
+  // en mode Mirage le mur raccourcit : les segments effacés sont masqués
   g.walls.forEach((m, i) => { m.visible = p.fade > 0 && i < n; });
   g.cores.forEach((m, i) => { m.visible = p.fade > 0 && i < n; });
 

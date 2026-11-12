@@ -1,4 +1,4 @@
-# Serveur de classement Tron
+# Serveur de classement Laser Riders
 
 API Node/Express + SQLite (intégré à Node 22.13+) pour le classement en ligne du jeu.
 
