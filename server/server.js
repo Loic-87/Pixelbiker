@@ -1,4 +1,4 @@
-// Serveur de classement en ligne du jeu Laser Riders
+// Serveur de classement en ligne du jeu PixelBiker
 // Local : npm install puis npm start (SQLite, port 3000)
 // En ligne : variable DATABASE_URL (PostgreSQL) et PORT fournie par l'hébergeur
 const crypto = require('crypto');
@@ -156,5 +156,5 @@ app.use((err, req, res, next) => {
 });
 
 db.init()
-  .then(() => app.listen(PORT, () => console.log(`Serveur de classement Laser Riders sur le port ${PORT} (base : ${db.kind})`)))
+  .then(() => app.listen(PORT, () => console.log(`Serveur de classement PixelBiker sur le port ${PORT} (base : ${db.kind})`)))
   .catch(err => { console.error('Impossible de préparer la base :', err.message); process.exit(1); });

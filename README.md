@@ -1,4 +1,4 @@
-# Laser Riders
+# PixelBiker
 
 Jeu de motos laser, style néon, dans le navigateur : vues 2D / 3D / poursuite,
 IA, bonus, mode Mirage, tournoi, éditeur de circuits, manette, multijoueur en ligne (WebRTC)
@@ -25,7 +25,7 @@ Le fichier `render.yaml` décrit les deux services : le **jeu** (site statique) 
 2. **Render** (https://render.com) : se connecter avec GitHub, puis
    **New > Blueprint**, choisir ce dépôt. Render lit `render.yaml` et crée les deux services.
 3. Quand Render demande `DATABASE_URL`, coller la connection string de Neon.
-4. Une fois déployé, le jeu est disponible à l'adresse du service `laser-riders` (https://laser-riders-xxxx.onrender.com).
+4. Une fois déployé, le jeu est disponible à l'adresse du service `pixelbiker` (https://pixelbiker-xxxx.onrender.com).
    Son adresse de serveur de classement est remplie automatiquement.
 
 À chaque `git push`, Render redéploie automatiquement.

@@ -1,4 +1,4 @@
-# Serveur de classement Laser Riders
+# Serveur de classement PixelBiker
 
 API Node/Express + SQLite (intégré à Node 22.13+) pour le classement en ligne du jeu.
 
